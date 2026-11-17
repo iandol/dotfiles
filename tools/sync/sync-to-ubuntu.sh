@@ -20,7 +20,7 @@ DELETE="${DELETE:-1}"                           # 1 = mirror source deletions to
 BACKUP_DELETED="${BACKUP_DELETED:-1}"           # 1 = save replaced/deleted destination files
 MAX_BACKUP_DAYS="${MAX_BACKUP_DAYS:-30}"
 
-PATH="$HOME/.pixi/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+PATH="$HOME/.local/share/mise/shims:$HOME/.pixi/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 RSYNC="${RSYNC:-$(command -v rsync)}"
 REMOTE="${REMOTE_HOST}"
 RUN_ID="$(date +%Y%m%d-%H%M%S)"

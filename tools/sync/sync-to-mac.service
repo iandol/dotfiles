@@ -5,4 +5,4 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=%h/bin/sync-folderB-ubuntu-to-mac.sh
+ExecStart=%h/bin/sync-to-mac.sh

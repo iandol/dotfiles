@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-way mirror: Ubuntu folderB -> macOS destination
-# Run first with: DRY_RUN=1 ./sync-folderB-ubuntu-to-mac.sh
+# Run first with: DRY_RUN=1 ./sync-to-mac.sh
 
 set -Eeuo pipefail
 
@@ -20,7 +20,7 @@ DELETE="${DELETE:-1}"                           # 1 = mirror source deletions to
 BACKUP_DELETED="${BACKUP_DELETED:-1}"           # 1 = save replaced/deleted destination files
 MAX_BACKUP_DAYS="${MAX_BACKUP_DAYS:-30}"
 
-PATH="/home/cog5/bin:/home/cog5/.pixi/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+PATH="$HOME/.local/share/mise/shims:$HOME/bin:$HOME/.pixi/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 RSYNC="${RSYNC:-$(command -v rsync)}"
 REMOTE="${REMOTE_HOST}"
 RUN_ID="$(date +%Y%m%d-%H%M%S)"

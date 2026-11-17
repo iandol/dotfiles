@@ -11,7 +11,7 @@
 		<string>/Applications/LaunchControl.app/Contents/MacOS/fdautil</string>
 		<string>exec</string>
 		<string>/usr/local/bin/elvish</string>
-		<string>/Users/ian/.dotfiles/bin/dotfilesSync.elv</string>
+		<string>/Users/ian/.dotfiles/bin/dotfilesSync</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>

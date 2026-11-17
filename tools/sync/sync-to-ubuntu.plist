@@ -4,11 +4,11 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.ian.sync.folderA-to-ubuntu</string>
+  <string>org.ian.sync-to-ubuntu</string>
 
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/ian/bin/sync-folderA-mac-to-ubuntu.sh</string>
+    <string>/Users/ian/bin/sync-to-ubuntu.sh</string>
   </array>
 
   <key>RunAtLoad</key>
@@ -21,12 +21,12 @@
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>
-    <string>/Users/ian/.pixi/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <string>/Users/ian/.local/share/mise/shims:/Users/ian/.pixi/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
   </dict>
 
   <key>StandardOutPath</key>
-  <string>/Users/ian/Library/Logs/folder-sync/folderA-launchd.out.log</string>
+  <string>/Users/ian/Library/Logs/folder-sync/sync-to-ubuntu.out.log</string>
   <key>StandardErrorPath</key>
-  <string>/Users/ian/Library/Logs/folder-sync/folderA-launchd.err.log</string>
+  <string>/Users/ian/Library/Logs/folder-sync/sync-to-ubuntu.err.log</string>
 </dict>
 </plist>

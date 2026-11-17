@@ -97,9 +97,29 @@ java = "25"
 # mise tasks
 # ------------------------------------------------------------
 
+[tasks.debug]
+description = "Info on where mise runs from"
+run = '''
+pwd
+echo "The shell is: $SHELL"
+echo "The path is: $PATH"
+'''
+
 [tasks.relink]
 description = "Run rotz link"
 run = "rotz link -f"
+
+[tasks.synctoubuntu]
+description = "Install the macOS to Ubuntu folder rsync"
+run = "bash ~/.dotfiles/tools/sync/install-macos.sh"
+
+[tasks.synctomac]
+description = "Install the Ubuntu to macOS folder rsync"
+run = "bash ~/.dotfiles/tools/sync/install-ubuntu.sh"
+
+[tasks.snapclean]
+description = "Run the script to clean the snap cache and save disk space"
+run = "sudo ~/bin/snapcache.sh"
 
 # ------------------------------------------------------------
 # mise settings
