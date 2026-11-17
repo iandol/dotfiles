@@ -9,9 +9,9 @@ ln -sfv "$SCRIPT_DIR/sync-to-mac.service" "$HOME/.config/systemd/user/"
 ln -sfv "$SCRIPT_DIR/sync-to-mac.timer" "$HOME/.config/systemd/user/"
 
 systemctl --user daemon-reload
-systemctl --user enable --now sync-folderB-to-mac.timer
+systemctl --user enable --now sync-to-mac.timer
 
 echo "Installed systemd user timer: sync-to-mac.timer"
 echo "Edit $HOME/bin/sync-to-mac.sh to set REMOTE_HOST, REMOTE_USER, SRC, DEST."
 echo "View logs: journalctl --user -u sync-to-mac.service -f"
-echo "Script log: tail -f $HOME/.local/state/folder-sync/folderB-ubuntu-to-mac.log"
+echo "Script log: tail -f $HOME/.local/state/folder-sync/sync-to-mac.log"
