@@ -11,7 +11,7 @@ plist_dst="$HOME/Library/LaunchAgents/sync-to-ubuntu.plist"
 ln -sfv "$plist_src" "$plist_dst"
 
 # Replace /Users/ian with the current home directory if needed.
-perl -0pi -e 's#/Users/ian#$ENV{HOME}#g' "$plist_dst"
+# perl -0pi -e 's#/Users/ian#$ENV{HOME}#g' "$plist_dst"
 
 launchctl bootout "gui/$(id -u)" "$plist_dst" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$plist_dst"

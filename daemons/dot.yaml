@@ -4,3 +4,4 @@ darwin:
     processPandocJSON.plist: ~/Library/LaunchAgents/processPandocJSON.plist
     syncBookends.plist: ~/Library/LaunchAgents/syncBookends.plist
     setenv_XDG_CONFIG_HOME.plist: ~/Library/LaunchAgents/setenv_XDG_CONFIG_HOME.plist
+    local.bookends-mcp.plist: ~/Library/LaunchAgents/local.bookends-mcp.plist
