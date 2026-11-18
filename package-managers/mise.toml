@@ -35,6 +35,7 @@
 "tealdeer" = "latest" # simple help for commands
 "aqua:dalance/procs" = "latest" # better ps
 "aqua:ouch-org/ouch" = "latest" # universal compression tool
+"systemctl-tui" = { version = "latest", os = ["linux"] } # systemctl TUI
 
 # ------------------------------------------------------------
 # Development tools
@@ -84,26 +85,35 @@ neovim = "latest"
 # Native mise backends, rather than Conda
 # ------------------------------------------------------------
 
-rust = "latest"
-python = "3.12"
+rust = "latest" # Rust compiler and cargo
+python = "3.12" # version locked for MATLAB compatibility
 node = "lts"
 ruby = "latest"
 java = "25"
+"pypi:pipx" = "latest" # Python CLI utility
 
-# Python CLI utility
-"pypi:pipx" = "latest"
+# ------------------------------------------------------------
+# uv tool setup
+# ------------------------------------------------------------
+
+"pypi:ansible" = { version = "latest", expose = ["ansible-core"] }
+"pypi:ansible-lint" = "latest"
+"pypi:ansible-dev-tools" = "latest"
+"pypi:browser-use" = "latest"
+
+# ------------------------------------------------------------
+# npm tools
+# ------------------------------------------------------------
+
+"npm:bats" = "latest" # shell testing framework
+"npm:bats-support" = "latest"
+"npm:bats-assert" = "latest"
+"npm:supergateway" = { version = "latest", os = ["macos"] } # serve local mcp over the network
+# "npm:scrivener-mcp" = { version = "latest", os = ["macos"] } # scrivener mcp server
 
 # ------------------------------------------------------------
 # mise tasks
 # ------------------------------------------------------------
-
-[tasks.debug]
-description = "Info on where mise runs from"
-run = '''
-pwd
-echo "The shell is: $SHELL"
-echo "The path is: $PATH"
-'''
 
 [tasks.relink]
 description = "Run rotz link"
