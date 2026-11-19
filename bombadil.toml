@@ -8,10 +8,11 @@
 #
 # Usage:
 #   bombadil link                 # global/common links
-#   bombadil link -p linux        # + rotz linux section
+#   bombadil link -p linux        # + rotz linux section (no Xresources: add a DPI profile)
 #   bombadil link -p darwin       # + rotz darwin section
 #   bombadil link -p windows      # + rotz windows section
-#   bombadil link -p linux cog5   # hostname-specific extras: cog5, cog-WS1, cog6
+#   bombadil link -p linux lodpi  # non-HiDPI host: links Xresources100
+#   bombadil link -p linux cog5   # HiDPI hosts (cog5, cog-WS1, cog6): Xresources150
 #   bombadil link -p raspberry    # Raspberry Pi starship override
 #   bombadil watch -p linux       # re-link when dotfiles change
 #
@@ -33,7 +34,7 @@ import = [
   { path = "bin/bombadil.toml" },
   { path = "completions/bombadil.toml" },
   { path = "editors/bombadil.toml" },
-  { path = "launchd/bombadil.toml" },
+  { path = "daemons/bombadil.toml" },
   { path = "package-managers/bombadil.toml" },
   { path = "shells/bombadil.toml" },
   { path = "terminals/bombadil.toml" },
@@ -51,7 +52,7 @@ extra_profiles = ["bin-linux", "tiling-linux", "tools-linux"]
 
 # rotz `darwin:` sections across modules
 [profiles.darwin]
-extra_profiles = ["bin-darwin", "launchd-darwin", "tiling-darwin", "tools-darwin"]
+extra_profiles = ["bin-darwin", "daemons-darwin", "tiling-darwin", "tools-darwin"]
 
 # rotz `windows:` sections across modules
 [profiles.windows]

@@ -1,11 +1,11 @@
 linux:
   links:
-    Xresources100: ~/.Xresources
     i3config: ~/.config/i3/config
     i3status: ~/.config/i3status/config
     polybar.ini: ~/.config/polybar/config.ini
     polybar.sh: ~/.config/polybar/launch.sh
     swayconfig: ~/.config/sway/config
+# HiDPI hosts get the 150 dpi Xresources.
 linux[whoami.hostname="cog5"]:
   links:
     Xresources150: ~/.Xresources
@@ -15,6 +15,11 @@ linux[whoami.hostname="cog-WS1"]:
 linux[whoami.hostname="cog6"]:
   links:
     Xresources150: ~/.Xresources
+# rotz merges every applicable section rather than overriding, so 100 dpi needs an
+# explicit "everything else" selector: add a host above AND to this list.
+linux[whoami.hostname!="cog5"][whoami.hostname!="cog-WS1"][whoami.hostname!="cog6"]:
+  links:
+    Xresources100: ~/.Xresources
 darwin:
   links:
     aerospace.toml: ~/.config/aerospace/aerospace.toml
@@ -23,4 +28,3 @@ darwin:
     paneru.toml: ~/.config/paneru/paneru.toml
     sketchybarrc: ~/.config/sketchybar/sketchybarrc
     sbplugins: ~/.config/sketchybar/plugins
-

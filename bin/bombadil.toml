@@ -8,7 +8,7 @@ makeTools = { source = "bin/makeTools.sh", target = "bin/makeTools" }
 zoteroSearch = { source = "bin/zoteroSearch.sh", target = "bin/zoteroSearch" }
 fport = { source = "bin/fport.sh", target = "bin/fport" }
 # `${#...}` in clashctl breaks Tera rendering, hence direct.
-clashctl = { source = "bin/clashctl", target = "bin/clashctl", direct = true }
+clashctl = { source = "bin/clashctl.sh", target = "bin/clashctl", direct = true }
 
 # rotz `linux:` section - `bombadil link -p linux`
 [profiles.bin-linux.dots]

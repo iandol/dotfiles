@@ -1,8 +1,20 @@
 # Converted from rotz tiling/dot.yaml
+#
+# rotz selects Xresources by hostname (`linux[whoami.hostname="cog5"]`), but bombadil
+# has no hostname conditions: a dot is chosen by profile only. So the DPI is an
+# explicit profile and exactly ONE of `lodpi` / `hidpi` (or a hostname alias) must be
+# named on every linux run. Nothing else defines the `xresources` key, which makes the
+# result independent of the order the profiles are given in:
+#
+#   bombadil link -p linux lodpi      -> tiling/Xresources100   (rotz: all other hosts)
+#   bombadil link -p linux cog5       -> tiling/Xresources150   (also cog-WS1, cog6, hidpi)
+#
+# Profiles merge by dot key and the last one wins (src/lib.rs `enable_profiles`), so a
+# host profile overrides anything set earlier - that is why only the DPI branches below
+# carry an `xresources` dot.
 
-# rotz `linux:` section - `bombadil link -p linux`
+# rotz `linux:` section - `bombadil link -p linux` (no Xresources dot, see above)
 [profiles.tiling-linux.dots]
-xresources = { source = "tiling/Xresources100", target = ".Xresources" }
 i3 = { source = "tiling/i3config", target = ".config/i3/config" }
 i3status = { source = "tiling/i3status", target = ".config/i3status/config" }
 polybar = { source = "tiling/polybar.ini", target = ".config/polybar/config.ini" }
@@ -18,22 +30,27 @@ paneru = { source = "tiling/paneru.toml", target = ".config/paneru/paneru.toml" 
 sketchybarrc = { source = "tiling/sketchybarrc", target = ".config/sketchybar/sketchybarrc" }
 sketchybar-plugins = { source = "tiling/sbplugins", target = ".config/sketchybar/plugins" }
 
-# rotz host conditions `linux[whoami.hostname="..."]` use a 150 DPI Xresources.
-# Enable together with linux, e.g. `bombadil link -p linux cog5`.
-[profiles.cog5]
-extra_profiles = ["tiling-cog5"]
+# rotz `linux[whoami.hostname!="cog5"][whoami.hostname!="cog-WS1"][whoami.hostname!="cog6"]:`
+[profiles.lodpi]
+extra_profiles = ["tiling-lodpi"]
 
-[profiles.tiling-cog5.dots]
+[profiles.tiling-lodpi.dots]
+xresources = { source = "tiling/Xresources100", target = ".Xresources" }
+
+# rotz `linux[whoami.hostname="cog5"]:` and the other HiDPI hosts
+[profiles.hidpi]
+extra_profiles = ["tiling-hidpi"]
+
+[profiles.tiling-hidpi.dots]
 xresources = { source = "tiling/Xresources150", target = ".Xresources" }
+
+# Hostname aliases so `bombadil link -p linux cog5` keeps working. They only select the
+# HiDPI branch; put per-host dots here if a machine ever needs real extras.
+[profiles.cog5]
+extra_profiles = ["tiling-hidpi"]
 
 [profiles.cog-WS1]
-extra_profiles = ["tiling-cog-WS1"]
-
-[profiles.tiling-cog-WS1.dots]
-xresources = { source = "tiling/Xresources150", target = ".Xresources" }
+extra_profiles = ["tiling-hidpi"]
 
 [profiles.cog6]
-extra_profiles = ["tiling-cog6"]
-
-[profiles.tiling-cog6.dots]
-xresources = { source = "tiling/Xresources150", target = ".Xresources" }
+extra_profiles = ["tiling-hidpi"]

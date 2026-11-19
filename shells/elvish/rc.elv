@@ -191,8 +191,8 @@ cmds:if-external nvim {
 #cmds:if-external uv { eval (cmds:cached-code uv uv generate-shell-completion elvish) } # python manager
 cmds:if-external rotz { eval (cmds:cached-code rotz rotz completions elvish) } # dotfile namager
 cmds:if-external dua { eval (cmds:cached-code dua dua completions elvish) } # disk usage analyzer
-#cmds:if-external procs { eval (procs --gen-completion-out elvish | slurp ) } # process viewer #in carapace
 cmds:if-external mihomosh { eval (cmds:cached-code mihomosh mihomosh shell-completion elvish) } # mihomo shell
+#cmds:if-external procs { eval (procs --gen-completion-out elvish | slurp ) } # process viewer #in carapace
 # cmds:if-external pixi {
 # 	# Do NOT call `pixi info` during startup: it resolves the channel's virtual
 # 	# package detectors and can retry conda.anaconda.org requests (3 attempts)
@@ -239,17 +239,6 @@ cmds:if-external carapace {
 	#carapace --choice ansible/zsh@bridge
 } 
 
-
-# ----------------------------------------------------------------------
-# ==================================================== -  MISE ACTIVATION
-# ----------------------------------------------------------------------
-cmds:if-external mise {
-	var mise: = (ns [&])
-	eval (mise activate elvish | slurp) &ns=$mise: &on-end={|ns| set mise: = $ns }
-	mise:activate
-	edit:add-var mise~ {|@args| mise:mise $@args }
-}
-
 # ----------------------------------------------------------------------
 # ==================================================== - X-CMD 文
 # ----------------------------------------------------------------------
@@ -259,6 +248,16 @@ if (os:is-regular (path:dir $runtime:rc-path)/lib/x.elv) {
 	set-env ___X_CMD_ADVISE_ACTIVATION_ON_NON_POSIX_SHELL 0
 	use x; x:init
 	msg "…x-cmd 文 integration…"
+}
+
+# ----------------------------------------------------------------------
+# ==================================================== -  MISE ACTIVATION
+# ----------------------------------------------------------------------
+cmds:if-external mise {
+	var mise: = (ns [&])
+	eval (mise activate elvish | slurp) &ns=$mise: &on-end={|ns| set mise: = $ns }
+	mise:activate
+	edit:add-var mise~ {|@args| mise:mise $@args }
 }
 
 ## ----------------------------------------------------------------------
