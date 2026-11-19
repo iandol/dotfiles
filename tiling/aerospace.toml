@@ -137,7 +137,8 @@ on-window-detected = [
 			test %{app-name} ~= Console \
 		||  test %{app-name} ~= "LuLu Alert" \
 		||  test %{app-name} ~= "Pixelmator Pro" \
-		||  test %{app-name} ~= Zotero && test %{window-title} ~= "Citation|Document"
+		||  test %{app-name} ~= Zotero && test %{window-title} ~= "Citation|Document" \
+		||	test %{app-name} ~= "Alfred UI" \
 		''',
 		run = 'layout floating'
 	},

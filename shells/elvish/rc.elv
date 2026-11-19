@@ -77,6 +77,17 @@ set edit:completion:arg-completer[pya] = $edit:completion:arg-completer[python:a
 set edit:completion:arg-completer[mama] = $edit:completion:arg-completer[mamba:activate]
 
 # ----------------------------------------------------------------------
+# ==================================================== -  MISE ACTIVATION
+# ----------------------------------------------------------------------
+cmds:prepend-to-path $E:HOME/.local/bin
+cmds:if-external mise {
+	var mise: = (ns [&])
+	eval (cmds:cached-code mise mise activate elvish) &ns=$mise: &on-end={|ns| set mise: = $ns }
+	mise:activate
+	edit:add-var mise~ {|@args| mise:mise $@args }
+}
+
+# ----------------------------------------------------------------------
 # ==================================================== - PATHS + VENVS
 # ----------------------------------------------------------------------
 try { cmds:path_helper } catch { msg "path_helper didn't run…" } # /usr/libexec/path_helper for elvish
@@ -168,51 +179,6 @@ if (eq $E:TERM "xterm-ghostty") {
 	msg "…ghostty integration…"
 }
 
-# -------------------------------------------------------------------------
-# ==================================================== - OTHER INTEGRATIONS
-# -------------------------------------------------------------------------
-cmds:if-external zoxide { eval (zoxide init elvish | slurp) } # better cd
-cmds:if-external fd {
-	cmds:if-external fzf {
-		set-env FZF_DEFAULT_COMMAND "fd --type file --color=always --follow --hidden --exclude .git"
-		set-env FZF_DEFAULT_OPTS "--ansi"
-	}
-}
-cmds:if-external nvim {
-	var nvimPath = (which nvim)
-	set-env EDITOR $nvimPath
-	set-env VISUAL $nvimPath
-} { set-env EDITOR 'vim'; set-env VISUAL 'vim' }
-# Carapace (initialised below) registers completers for uv and herdr and runs
-# after this block, so their native generators would be overwritten anyway.
-# `carapace --list` confirms dedicated uv/herdr completers; keep native only
-# for tools Carapace does not provide: rotz, dua, mihomosh.
-#cmds:if-external herdr { eval (cmds:cached-code herdr herdr completion elvish) } # tmux alternative
-#cmds:if-external uv { eval (cmds:cached-code uv uv generate-shell-completion elvish) } # python manager
-cmds:if-external rotz { eval (cmds:cached-code rotz rotz completions elvish) } # dotfile namager
-cmds:if-external dua { eval (cmds:cached-code dua dua completions elvish) } # disk usage analyzer
-cmds:if-external mihomosh { eval (cmds:cached-code mihomosh mihomosh shell-completion elvish) } # mihomo shell
-#cmds:if-external procs { eval (procs --gen-completion-out elvish | slurp ) } # process viewer #in carapace
-# cmds:if-external pixi {
-# 	# Do NOT call `pixi info` during startup: it resolves the channel's virtual
-# 	# package detectors and can retry conda.anaconda.org requests (3 attempts)
-# 	# on every shell start. The global layout is deterministic:
-# 	#   $PIXI_HOME/bin (default ~/.pixi/bin) and $PIXI_HOME/envs.
-# 	var pixiHome = $E:PIXI_HOME
-# 	if (==s $pixiHome '') { set pixiHome = $E:HOME'/.pixi' }
-# 	var pixienv = $pixiHome'/envs'
-# 	var pixibin = $pixiHome'/bin'
-# 	# pixi doesn't expose tools installed with gem etc. so manually expose them
-# 	if (cmds:not-file $pixibin/pandocomatic) { ln -sf $pixienv/ruby/share/rubygems/bin/pandocomatic $pixibin }
-# } # global package manager
-python:deactivate
-
-# -------------------------------------------------------------------------
-# ==================================================== - GENERAL ENVIRONMENT
-# -------------------------------------------------------------------------
-set-env PAPERSIZE A4
-set-env PROCESSOR (str:to-lower $machine)
-if (not (has-env PLATFORM)) { set-env PLATFORM (str:to-lower $sysname) }
 
 # ----------------------------------------------------------------------
 # ==================================================== - LUA PATHS
@@ -226,6 +192,52 @@ cmds:do-if-path /home/linuxbrew/.linuxbrew/lib/lua/5.4 {|p| set-env LUA_CPATH $p
 #cmds:do-if-path ~/.pixi/envs/luarocks/share/lua/5.4 {|p| set-env LUA_PATH $p'/?.lua;'$p'/?/?.lua;'$E:LUA_PATH}
 #cmds:do-if-path ~/.pixi/envs/luarocks/lib/lua/5.4 {|p| set-env LUA_CPATH $p'/?.so;'$p'/?/?.so;'$E:LUA_CPATH}
 cmds:do-if-path ~/.local/share/pandoc/ {|p| set-env PD $p }
+
+# -------------------------------------------------------------------------
+# ==================================================== - OTHER INTEGRATIONS
+# -------------------------------------------------------------------------
+# Carapace (initialised below) registers completers so only needed for a few commands
+cmds:if-external fd {
+	cmds:if-external fzf {
+		set-env FZF_DEFAULT_COMMAND "fd --type file --color=always --follow --hidden --exclude .git"
+		set-env FZF_DEFAULT_OPTS "--ansi"
+	}
+}
+cmds:if-external nvim {
+	var nvimPath = (which nvim)
+	set-env EDITOR $nvimPath
+	set-env VISUAL $nvimPath
+} { set-env EDITOR 'vim'; set-env VISUAL 'vim' }
+
+#cmds:if-external herdr { eval (cmds:cached-code herdr herdr completion elvish) } # tmux alternative
+#cmds:if-external uv { eval (cmds:cached-code uv uv generate-shell-completion elvish) } # python manager
+cmds:if-external rotz { eval (cmds:cached-code rotz rotz completions elvish) } # dotfile namager
+cmds:if-external dua { eval (cmds:cached-code dua dua completions elvish) } # disk usage analyzer
+cmds:if-external mihomosh { eval (cmds:cached-code mihomosh mihomosh shell-completion elvish) } # mihomo shell
+#cmds:if-external procs { eval (procs --gen-completion-out elvish | slurp ) } # process viewer #in carapace
+
+# cmds:if-external pixi {
+# 	# Do NOT call `pixi info` during startup: it resolves the channel's virtual
+# 	# package detectors and can retry conda.anaconda.org requests (3 attempts)
+# 	# on every shell start. The global layout is deterministic:
+# 	#   $PIXI_HOME/bin (default ~/.pixi/bin) and $PIXI_HOME/envs.
+# 	var pixiHome = $E:PIXI_HOME
+# 	if (==s $pixiHome '') { set pixiHome = $E:HOME'/.pixi' }
+# 	var pixienv = $pixiHome'/envs'
+# 	var pixibin = $pixiHome'/bin'
+# 	# pixi doesn't expose tools installed with gem etc. so manually expose them
+# 	if (cmds:not-file $pixibin/pandocomatic) { ln -sf $pixienv/ruby/share/rubygems/bin/pandocomatic $pixibin }
+# } # global package manager
+
+cmds:if-external zoxide { eval (cmds:cached-code zoxide zoxide init elvish) } # better cd
+python:deactivate
+
+# -------------------------------------------------------------------------
+# ==================================================== - GENERAL ENVIRONMENT
+# -------------------------------------------------------------------------
+set-env PAPERSIZE A4
+set-env PROCESSOR (str:to-lower $machine)
+if (not (has-env PLATFORM)) { set-env PLATFORM (str:to-lower $sysname) }
 
 # --------------------------------------------------------------------------
 # ==================================================== - CARAPACE INTEGRATION
@@ -250,15 +262,7 @@ if (os:is-regular (path:dir $runtime:rc-path)/lib/x.elv) {
 	msg "…x-cmd 文 integration…"
 }
 
-# ----------------------------------------------------------------------
-# ==================================================== -  MISE ACTIVATION
-# ----------------------------------------------------------------------
-cmds:if-external mise {
-	var mise: = (ns [&])
-	eval (mise activate elvish | slurp) &ns=$mise: &on-end={|ns| set mise: = $ns }
-	mise:activate
-	edit:add-var mise~ {|@args| mise:mise $@args }
-}
+
 
 ## ----------------------------------------------------------------------
 # ==================================================== - MY ALIASES

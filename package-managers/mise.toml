@@ -8,77 +8,77 @@
 # Dotfiles / Package Handling
 # ------------------------------------------------------------
 
-"aqua:zyedidia/eget" = "latest"
-"github:volllly/rotz" = "latest"
+"aqua:zyedidia/eget" = "latest" # great simple github getter (https://zyedidia.github.io/eget/)
+"github:volllly/rotz" = "latest" # my current dotfile manager
 
 # ------------------------------------------------------------
 # Terminal utilities
 # ------------------------------------------------------------
 
-"sd" = "latest" # sed alternative 
-"jq" = "latest" # json processor
-"yq" = "latest" # yaml processor
-"fzf" = "latest" # fuzzy finder
-"eza" = "latest" # improved ls
-"hyperfine" = "latest" # benchmarking tool
-"starship" = "latest" # fast prompt
-"dua" = "latest" # better du
-"fd" = "latest" # better find
-"delta" = "latest" # git diff viewer
-"carapace" = "latest" # universal completion engine
-"lazygit" = "latest" # git TUI
-"zoxide" = "latest" # way better cd
-"yazi" = "latest" # amazing file manager TUI
-"bat" = "latest" # better cat
-"btop" = { version = "latest", os = ["linux"] } # process monitor TUI
+sd = "latest" # sed alternative 
+jq = "latest" # json processor
+yq = "latest" # yaml processor
+fzf = "latest" # fuzzy finder
+eza = "latest" # improved ls
+hyperfine = "latest" # benchmarking tool
+starship = "latest" # fast prompt
+dua = "latest" # better du
+fd = "latest" # better find
+delta = "latest" # git diff viewer
+carapace = "latest" # universal completion engine
+lazygit = "latest" # git TUI
+zoxide = "latest" # way better cd
+yazi = "latest" # amazing file manager TUI
+bat = "latest" # better cat
+btop = { version = "latest", os = ["linux"] } # process monitor TUI
 "conda:btop" = { version = "latest", os = ["macos"] } # process monitor TUI
-"tealdeer" = "latest" # simple help for commands
+tealdeer = "latest" # simple help for commands
 "aqua:dalance/procs" = "latest" # better ps
 "aqua:ouch-org/ouch" = "latest" # universal compression tool
-"systemctl-tui" = { version = "latest", os = ["linux"] } # systemctl TUI
+systemctl-tui = { version = "latest", os = ["linux"] } # systemctl TUI
 
 # ------------------------------------------------------------
 # Development tools
 # ------------------------------------------------------------
 
-"uv" = "latest"
-"tree-sitter" = "latest"
-"conda:hayagriva" = "latest"
-neovim = "latest"
+uv = "latest" # python package / project manager
+tree-sitter = "latest" # needed for neovim treesitter plugin
+"conda:hayagriva" = "latest" # typst bibliography tool
+neovim = "latest" # my main terminal text editor
 
 # ------------------------------------------------------------
 # Document, graphics and media utilities
 # ------------------------------------------------------------
 
-"typst" = "latest"
-"pandoc" = "latest"
+typst = "latest" 
+pandoc = "latest"
 "conda:pandoc-crossref" = "latest"
 "gem:pandocomatic" = "latest"
 "conda:librsvg" = "latest"
 "conda:img2pdf" = "latest"
-"resvg" = "latest"
-"poppler" = "latest"
-"yt-dlp" = "latest"
+resvg = "latest"
+poppler = "latest"
+yt-dlp = "latest"
 
 # ------------------------------------------------------------
 # Networking, transfer and terminal applications
 # ------------------------------------------------------------
 
-"mosh" = "latest"
+mosh = "latest"
 "aqua:asciinema/asciinema" = "latest"
-"rclone" = "latest"
+rclone = "latest"
 "conda:minio-client" = "latest"
-"tssh" = "latest"
+tssh = "latest"
 "conda:tsshd" = "latest"
-"tmux" = "latest"
+tmux = "latest"
 "conda:tmuxp" = "latest"
-"trzsz-go" = "latest"
+trzsz-go = "latest"
 
 # ------------------------------------------------------------
 # Archive utilities
 # ------------------------------------------------------------
 
-"7zip" = "latest"
+7zip = "latest"
 
 # ------------------------------------------------------------
 # Language runtimes
@@ -109,7 +109,8 @@ java = "25"
 "npm:bats-support" = "latest"
 "npm:bats-assert" = "latest"
 "npm:supergateway" = { version = "latest", os = ["macos"] } # serve local mcp over the network
-# "npm:scrivener-mcp" = { version = "latest", os = ["macos"] } # scrivener mcp server
+gh = "latest"
+# "npm:scrivener-mcp = { version = "latest", os = ["macos"] } # scrivener mcp server
 
 # ------------------------------------------------------------
 # mise tasks
