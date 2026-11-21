@@ -96,7 +96,7 @@ java = "25"
 # uv tool setup
 # ------------------------------------------------------------
 
-"pypi:ansible" = { version = "latest", expose = ["ansible-core"] }
+"pypi:ansible" = { version = "latest", python = "3.15", expose = ["ansible-core"] }
 "pypi:ansible-lint" = "latest"
 "pypi:ansible-dev-tools" = "latest"
 "pypi:browser-use" = "latest"
@@ -110,6 +110,7 @@ java = "25"
 "npm:bats-assert" = "latest"
 "npm:supergateway" = { version = "latest", os = ["macos"] } # serve local mcp over the network
 gh = "latest"
+cargo-binstall = "latest"
 # "npm:scrivener-mcp = { version = "latest", os = ["macos"] } # scrivener mcp server
 
 # ------------------------------------------------------------
@@ -137,6 +138,10 @@ run = "sudo ~/bin/snapcache.sh"
 # ------------------------------------------------------------
 
 [settings]
+
+minimum_release_age = "2h"
+color_theme = "catpuccin"
+github.credential_command = "gh auth token"
 
 # Use conda-forge for all conda: tools
 conda.channel = "conda-forge"
