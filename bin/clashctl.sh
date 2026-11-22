@@ -1,1072 +1,2064 @@
 #!/usr/bin/env bash
-# clashctl - Terminal control for Clash Verge Rev / Mihomo VPN
-# Usage: clashctl [status|proxies|switch|update|log|traffic|restart]
+# clashctl — control Clash Verge Rev / Mihomo from the terminal.
 #
-# Configuration auto-detected from your running clash-verge-service instance.
-# Uses the mihomo REST API via Unix socket (no auth) or HTTP with secret.
+# Design (Clash Verge Rev 2.x, service-managed core):
+#   * All runtime control goes through the mihomo external controller:
+#     Unix socket first, HTTP 127.0.0.1:9097 + secret as fallback.
+#   * Core lifecycle and subscription application are delegated to the Clash
+#     Verge GUI, because the GUI owns the service session and is the component
+#     that regenerates clash-verge.yaml from the profile + merge chain.  In
+#     service mode the core's runtime config lives under /var/lib and cannot be
+#     reloaded from an arbitrary user path.
+#   * `mihomosh` drives the interactive log/traffic viewers when present; every
+#     command has an API fallback, so it is never required.
+#
+# Exit codes: 0 success, 1 failure, 2 usage error.
 
-set -euo pipefail
+set -Eeuo pipefail
 
-# ---- configuration (override via env) ----
+CLASHCTL_VERSION="2.0.0"
+PROG="${0##*/}"
 
-OSTYPE=$(uname -s | tr '[:upper:]' '[:lower:]')
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    MIHOMOSH_CONFIG="${MIHOMOSH_CONFIG:-$HOME/Library/Application Support/io.github.SamuNatsu.mihomosh/config.yaml}"
-	CLASH_CONFIG_DIR="${CLASH_CONFIG_DIR:-$HOME/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev}"
+# ── output helpers ────────────────────────────────────────────────────────────
+
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+    B=$'\e[1m' D=$'\e[2m' R=$'\e[0m'
+    RED=$'\e[31m' GRN=$'\e[32m' YEL=$'\e[33m' CYN=$'\e[36m'
 else
-    MIHOMOSH_CONFIG="${MIHOMOSH_CONFIG:-$HOME/.local/share/mihomosh/config.yaml}"
-	CLASH_CONFIG_DIR="${CLASH_CONFIG_DIR:-$HOME/.local/share/io.github.clash-verge-rev.clash-verge-rev}"
+    B="" D="" R="" RED="" GRN="" YEL="" CYN=""
 fi
-SOCK="/tmp/verge/verge-mihomo.sock"
-# Fallback for service-managed cores (Clash Verge Rev service mode puts the socket under /run)
-if [ ! -S "$SOCK" ]; then
-    SOCK="/run/clash-verge-service/users/$(id -u)/verge-mihomo.sock"
-fi
-CLASH_CONFIG="${CLASH_CONFIG:-$CLASH_CONFIG_DIR/clash-verge.yaml}"
-PROFILES_YAML="${PROFILES_YAML:-$CLASH_CONFIG_DIR/profiles.yaml}"
-VERGE_YAML="${VERGE_YAML:-$CLASH_CONFIG_DIR/verge.yaml}"
-WEBUI_DIR="${WEBUI_DIR:-$HOME/.local/share/metacubexd}"
-WEBUI_PORT="${WEBUI_PORT:-9098}"
-WEBUI_PIDFILE="${WEBUI_PIDFILE:-$HOME/.local/share/metacubexd/.server.pid}"
 
-# macOS sed needs '-i ""' (GNU/Linux wants '-i'); use this wrapper everywhere.
-_sed_inplace() {
-    if [ "$(uname -s)" = "Darwin" ]; then
-        sed -i '' "$@"
+say()  { printf '%s\n' "$*"; }
+ok()   { printf '%s✓%s %s\n' "$GRN" "$R" "$*"; }
+warn() { printf '%s!%s %s\n' "$YEL" "$R" "$*" >&2; }
+err()  { printf '%s✗%s %s\n' "$RED" "$R" "$*" >&2; }
+die()  { err "$*"; exit 1; }
+info() { printf '%s%s%s\n' "$D" "$*" "$R"; }
+
+# ── platform and file locations ───────────────────────────────────────────────
+
+_UNAME=$(uname -s)
+if [[ "$_UNAME" == Darwin ]]; then
+    PLATFORM=macos
+    DATA_DIR="${CLASH_VERGE_DIR:-$HOME/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev}"
+    MIHOMOSH_CONFIG="${MIHOMOSH_CONFIG:-$HOME/Library/Application Support/io.github.SamuNatsu.mihomosh/config.yaml}"
+    GUI_APP_NAME="Clash Verge"
+else
+    PLATFORM=linux
+    DATA_DIR="${CLASH_VERGE_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/io.github.clash-verge-rev.clash-verge-rev}"
+    MIHOMOSH_CONFIG="${MIHOMOSH_CONFIG:-${XDG_DATA_HOME:-$HOME/.local/share}/mihomosh/config.yaml}"
+    GUI_APP_NAME="clash-verge"
+fi
+
+CLASH_CONFIG="${CLASH_CONFIG:-$DATA_DIR/clash-verge.yaml}"
+VERGE_YAML="$DATA_DIR/verge.yaml"
+PROFILES_YAML="$DATA_DIR/profiles.yaml"
+PROFILES_DIR="$DATA_DIR/profiles"
+
+SUB_UA="${CLASH_SUB_UA:-clash-verge/v2.5.10}"
+DELAY_URL="${DELAY_URL:-https://www.gstatic.com/generate_204}"
+DELAY_TIMEOUT="${DELAY_TIMEOUT:-5000}"
+START_TIMEOUT="${CLASH_START_TIMEOUT:-40}"
+UPDATE_TIMEOUT="${CLASH_UPDATE_TIMEOUT:-180}"
+GUI_UNIT="clash-verge-gui"
+
+# ── interpreters ──────────────────────────────────────────────────────────────
+
+# Prefer a python with PyYAML.  The mise-managed python on this machine has no
+# yaml module; /usr/bin/python3 does.  Ruby is a read-only YAML fallback.
+PY=""
+for _cand in "${CLASHCTL_PYTHON:-}" /usr/bin/python3 python3; do
+    [[ -n "$_cand" ]] || continue
+    if command -v "$_cand" >/dev/null 2>&1 && "$_cand" -c 'import json' >/dev/null 2>&1; then
+        PY=$(command -v "$_cand")
+        break
+    fi
+done
+[[ -n "$PY" ]] || die "python3 is required but was not found"
+
+YAML_PY=""
+for _cand in "$PY" /usr/bin/python3 python3; do
+    if "$_cand" -c 'import yaml' >/dev/null 2>&1; then
+        YAML_PY=$_cand
+        break
+    fi
+done
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+_need_yaml_py() {
+    [[ -n "$YAML_PY" ]] || die "PyYAML is required for profile editing (try: sudo apt install python3-yaml)"
+}
+
+# YAML file -> JSON on stdout.
+_yaml_to_json() {
+    local f="$1"
+    [[ -r "$f" ]] || return 1
+    if [[ -n "$YAML_PY" ]]; then
+        "$YAML_PY" - "$f" <<'PY'
+import json, sys, yaml
+with open(sys.argv[1], encoding="utf-8") as fh:
+    print(json.dumps(yaml.safe_load(fh), ensure_ascii=False, default=str))
+PY
+    elif have ruby; then
+        ruby -ryaml -rjson -e 'puts JSON.generate(YAML.load_file(ARGV[0]))' "$f"
     else
-        sed -i "$@"
+        return 1
     fi
 }
 
-# Secret: env var takes priority, then auto-detect from clash config, then fallback
-_resolve_secret() {
-    if [ -n "${CLASH_SECRET:-}" ]; then
-        echo "$CLASH_SECRET"
-        return
+# Read a dotted path from JSON on stdin (null -> empty string).
+_json_path() {
+    "$PY" -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+for p in sys.argv[1].split("."):
+    if not p:
+        continue
+    d = d.get(p) if isinstance(d, dict) else None
+    if d is None:
+        break
+if d is None:
+    print("")
+elif isinstance(d, (dict, list)):
+    print(json.dumps(d, ensure_ascii=False))
+else:
+    print(d)
+' "$1"
+}
+
+_urlencode() {
+    "$PY" -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"
+}
+
+_json_name_body() {
+    "$PY" -c 'import json, sys; print(json.dumps({"name": sys.argv[1]}, ensure_ascii=False))' "$1"
+}
+
+_tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/clashctl.XXXXXX") || die "cannot create temp dir"
+
+GUI_RESTORE_PENDING=0
+
+_cleanup() {
+    if [[ "$GUI_RESTORE_PENDING" == 1 ]]; then
+        trap - EXIT
+        _gui_start >/dev/null 2>&1 || true
     fi
-    if [ -f "$CLASH_CONFIG" ]; then
-        local s
-        s=$(grep -m1 '^[[:space:]]*secret:' "$CLASH_CONFIG" 2>/dev/null | awk '{print $2}')
-        if [ -n "${s:-}" ]; then
-            echo "$s"
-            return
+    rm -rf "$_tmpdir"
+}
+trap _cleanup EXIT
+
+# Serialise mutating operations (profile switches/updates, GUI restarts).
+_lock() {
+    [[ -d "$DATA_DIR" ]] || die "Clash Verge data dir not found: $DATA_DIR"
+    if have flock; then
+        exec 9>"$DATA_DIR/.clashctl.lock"
+        flock -w 120 9 || die "another clashctl operation is running"
+    fi
+}
+
+# ── secret and API discovery ──────────────────────────────────────────────────
+
+_secret_from() {
+    local f="$1" s
+    [[ -r "$f" ]] || return 1
+    s=$(sed -n 's/^[[:space:]]*secret:[[:space:]]*//p' "$f" | head -1 | tr -d '"'"'"' \r')
+    [[ -n "$s" && "$s" != "set-your-secret" ]] && printf '%s' "$s"
+}
+
+SECRET="${CLASH_SECRET:-}"
+if [[ -z "$SECRET" ]]; then
+    SECRET=$(_secret_from "$CLASH_CONFIG" || true)
+fi
+
+API_KIND=""       # socket | http
+API_SOCK=""
+API_URL=""
+API_PORT="${CLASH_API_PORT:-9097}"
+API_BODY=""
+API_CODE=""
+
+_http_ok() {
+    curl -fsS --max-time 2 ${SECRET:+-H "Authorization: Bearer $SECRET"} \
+        "${1%/}/version" >/dev/null 2>&1
+}
+
+_sock_ok() {
+    [[ -S "$1" ]] || return 1
+    curl -fsS --max-time 2 --unix-socket "$1" "http://localhost/version" >/dev/null 2>&1
+}
+
+_api_reset() { API_KIND=""; API_SOCK=""; API_URL=""; }
+
+_api_discover() {
+    if [[ -n "$API_KIND" ]]; then return 0; fi
+
+    local s
+    for s in \
+        "${CLASH_API_SOCKET:-}" \
+        "/run/clash-verge-service/users/$(id -u)/verge-mihomo.sock" \
+        "/tmp/verge/verge-mihomo.sock" \
+        "$DATA_DIR/verge-mihomo.sock"
+    do
+        [[ -n "$s" ]] || continue
+        if _sock_ok "$s"; then
+            API_KIND=socket
+            API_SOCK="$s"
+            return 0
+        fi
+    done
+
+    local url="http://127.0.0.1:$API_PORT"
+    if _http_ok "$url"; then
+        API_KIND=http
+        API_URL="$url"
+        return 0
+    fi
+    return 1
+}
+
+# _api METHOD PATH [BODY] [TIMEOUT]
+# Sets API_BODY / API_CODE; returns 0 for 2xx.
+_api() {
+    local method="$1" path="$2" body="${3-}" timeout="${4:-20}" code tmp
+    local -a args
+    tmp=$(mktemp "$_tmpdir/api.XXXXXX")
+
+    args=(curl -sS --max-time "$timeout" -o "$tmp" -w '%{http_code}' -X "$method")
+    if [[ "$API_KIND" == socket ]]; then
+        args+=(--unix-socket "$API_SOCK")
+        if [[ -n "$body" ]]; then args+=(-H 'Content-Type: application/json' --data-binary "$body"); fi
+        args+=("http://localhost$path")
+    else
+        if [[ -n "$SECRET" ]]; then args+=(-H "Authorization: Bearer $SECRET"); fi
+        if [[ -n "$body" ]]; then args+=(-H 'Content-Type: application/json' --data-binary "$body"); fi
+        args+=("${API_URL:-http://127.0.0.1:$API_PORT}$path")
+    fi
+
+    if [[ -n "${CLASHCTL_DEBUG:-}" ]]; then
+        printf 'DEBUG: %s\n' "${args[*]}" | sed 's/Bearer [^ ]*/Bearer ***/' >&2
+    fi
+
+    code=$("${args[@]}" 2>/dev/null) || code=000
+    API_CODE="$code"
+    API_BODY=$(cat "$tmp" 2>/dev/null || true)
+    rm -f "$tmp"
+
+    [[ "$code" == 2* ]]
+}
+
+_api_json() { _api GET "$1" "${2-}" "${3:-20}" >/dev/null && printf '%s' "$API_BODY"; }
+
+_api_error() {
+    err "API ${API_CODE:-?}: ${API_BODY:-no response}"
+}
+
+_require_api() {
+    _api_discover || die "mihomo API is unreachable — is the core running?  Try: $PROG start"
+}
+
+_cfg() { _api_json /configs || return 1; }
+
+_cfg_get() {
+    local cfg
+    cfg=$(_cfg) || return 1
+    printf '%s' "$cfg" | _json_path "$1"
+}
+
+_mihomo_version() {
+    local v
+    v=$(_api_json /version 2>/dev/null | _json_path version 2>/dev/null || true)
+    printf '%s' "${v:-?}"
+}
+
+# ── GUI lifecycle ─────────────────────────────────────────────────────────────
+
+_gui_pid() { pgrep -x clash-verge 2>/dev/null | head -1 || true; }
+_core_pid() { pgrep -x verge-mihomo 2>/dev/null | head -1 || true; }
+
+_service_state() {
+    if have systemctl; then
+        systemctl is-active clash-verge-service 2>/dev/null || true
+    else
+        pgrep -f 'clash-verge-service' >/dev/null 2>&1 && echo active || echo unknown
+    fi
+}
+
+# Populate DISPLAY/XAUTHORITY/DBUS for a GUI launched outside the desktop
+# session (e.g. from tmux over SSH).
+_gui_env_load() {
+    if [[ -n "${DISPLAY:-}" && -n "${XAUTHORITY:-}" ]]; then return 0; fi
+    if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then return 0; fi
+
+    local p line
+    for p in $(pgrep -u "$(id -u)" -x i3 2>/dev/null) \
+             $(pgrep -u "$(id -u)" -x gnome-shell 2>/dev/null) \
+             $(pgrep -u "$(id -u)" -x sway 2>/dev/null); do
+        [[ -r "/proc/$p/environ" ]] || continue
+        while IFS= read -r line; do
+            case "$line" in
+                DISPLAY=*)                  DISPLAY=${line#DISPLAY=} ;;
+                XAUTHORITY=*)               XAUTHORITY=${line#XAUTHORITY=} ;;
+                DBUS_SESSION_BUS_ADDRESS=*) DBUS_SESSION_BUS_ADDRESS=${line#DBUS_SESSION_BUS_ADDRESS=} ;;
+                XDG_RUNTIME_DIR=*)          XDG_RUNTIME_DIR=${line#XDG_RUNTIME_DIR=} ;;
+            esac
+        done < <(tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null)
+        if [[ -n "${DISPLAY:-}" ]]; then return 0; fi
+    done
+    [[ -n "${WAYLAND_DISPLAY:-}" ]]
+}
+
+_gui_start() {
+    local pid
+    pid=$(_gui_pid)
+    if [[ -n "$pid" ]]; then return 0; fi
+
+    if [[ "$PLATFORM" == macos ]]; then
+        open -a "$GUI_APP_NAME" >/dev/null 2>&1 || return 1
+        return 0
+    fi
+
+    if ! _gui_env_load; then
+        err "no graphical session found (DISPLAY unset); start Clash Verge from the desktop once"
+        return 1
+    fi
+
+    local bin
+    bin=$(command -v clash-verge 2>/dev/null || echo /usr/bin/clash-verge)
+    [[ -x "$bin" ]] || { err "clash-verge binary not found"; return 1; }
+
+    if have systemd-run && systemctl --user show-environment >/dev/null 2>&1; then
+        systemctl --user reset-failed "$GUI_UNIT" >/dev/null 2>&1 || true
+        local -a envargs=(
+            "--setenv=DISPLAY=${DISPLAY:-:0}"
+            "--setenv=XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+        )
+        if [[ -n "${XAUTHORITY:-}" ]]; then envargs+=("--setenv=XAUTHORITY=$XAUTHORITY"); fi
+        if [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then envargs+=("--setenv=DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS"); fi
+        if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then envargs+=("--setenv=WAYLAND_DISPLAY=$WAYLAND_DISPLAY"); fi
+        if systemd-run --user --unit="$GUI_UNIT" --collect "${envargs[@]}" "$bin" >/dev/null 2>&1; then
+            return 0
         fi
     fi
-    echo ""
-}
 
-SECRET=$(_resolve_secret)
-if [ -z "$SECRET" ]; then
-    echo "WARNING: No CLASH_SECRET set and couldn't auto-detect from $CLASH_CONFIG" >&2
-    echo "  Set CLASH_SECRET env var or ensure 'secret:' is in your clash config." >&2
-fi
-
-CURL_SOCK="curl -s --unix-socket $SOCK"
-CURL_HTTP="curl -s -H 'Authorization: Bearer $SECRET'"
-
-# ----- helpers -----
-api_get()    { $CURL_SOCK "http://localhost$1" 2>/dev/null; }
-api_put()    { $CURL_SOCK -X PUT "http://localhost$1" -d '{}' 2>/dev/null; }
-api_post()   { $CURL_SOCK -X POST "http://localhost$1" -d '{}' 2>/dev/null; }
-api_patch()  { $CURL_SOCK -X PATCH -H 'Content-Type: application/json' "http://localhost$1" -d "$2" 2>/dev/null; }
-
-# Sync a key=value in verge.yaml so Clash Verge Rev GUI stays in sync
-# Usage: _sync_verge_key "enable_tun_mode" "true"
-_sync_verge_key() {
-    local key="$1" val="$2"
-    if [ ! -f "$VERGE_YAML" ]; then return; fi
-    if [ ! -w "$VERGE_YAML" ]; then
-        echo "  (cannot write $VERGE_YAML — skipping GUI sync)" >&2
-        return
+    # Fallback for systems without a user systemd manager.
+    if have setsid; then
+        ( setsid "$bin" >/dev/null 2>&1 & ) || return 1
+    else
+        ( "$bin" >/dev/null 2>&1 & ) || return 1
     fi
-    _sed_inplace "s/^${key}:.*/${key}: ${val}/" "$VERGE_YAML" 2>/dev/null
 }
 
-# Sync tun.enable in clash-verge.yaml (needed because mihomo PATCH can't re-enable TUN)
-# Usage: _sync_clash_tun "true"
-_sync_clash_tun() {
-    local val="$1"
-    if [ ! -f "$CLASH_CONFIG" ] || [ ! -w "$CLASH_CONFIG" ]; then return; fi
-    # Match indented 'enable:' under the tun: section
-    _sed_inplace "/^tun:/,/^[a-z]/{s/^  enable:.*/  enable: ${val}/}" "$CLASH_CONFIG" 2>/dev/null
+_gui_stop() {
+    local pid
+    pid=$(_gui_pid)
+    if [[ -z "$pid" ]]; then return 0; fi
+
+    kill -TERM "$pid" 2>/dev/null || true
+    local i
+    for i in $(seq 1 40); do
+        kill -0 "$pid" 2>/dev/null || return 0
+        sleep 0.25
+    done
+    warn "GUI did not exit after SIGTERM; sending SIGKILL"
+    kill -KILL "$pid" 2>/dev/null || true
+    sleep 0.5
 }
+
+_wait_api() {
+    local timeout="${1:-$START_TIMEOUT}" i
+    for i in $(seq 1 "$timeout"); do
+        _api_reset
+        if _api_discover; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+
+# ── verge.yaml key sync ───────────────────────────────────────────────────────
+
+_set_yaml_key() { # file key value
+    local file="$1" key="$2" val="$3"
+    [[ -f "$file" ]] || return 0
+    local tmp
+    tmp=$(mktemp "$_tmpdir/yamlkey.XXXXXX")
+    if "$PY" - "$file" "$key" "$val" "$tmp" <<'PY'
+import re, sys
+path, key, val, out = sys.argv[1:5]
+with open(path, encoding="utf-8") as f:
+    text = f.read()
+pat = re.compile(rf"^{re.escape(key)}:.*$", re.MULTILINE)
+if pat.search(text):
+    text = pat.sub(f"{key}: {val}", text, count=1)
+else:
+    if text and not text.endswith("\n"):
+        text += "\n"
+    text += f"{key}: {val}\n"
+with open(out, "w", encoding="utf-8") as f:
+    f.write(text)
+PY
+    then
+        chmod --reference="$file" "$tmp" 2>/dev/null || chmod 644 "$tmp"
+        mv -f "$tmp" "$file"
+    else
+        rm -f "$tmp"
+        warn "could not update $key in $file"
+    fi
+}
+
+_sync_verge() { # key on|off|true|false
+    local key="$1" state="$2" val
+    case "$state" in
+        on|true|1)   val=true ;;
+        off|false|0) val=false ;;
+        *)           val="$state" ;;
+    esac
+    _set_yaml_key "$VERGE_YAML" "$key" "$val"
+}
+
+# ── profiles (subscriptions) ──────────────────────────────────────────────────
+
+_profile_json() { _yaml_to_json "$PROFILES_YAML"; }
+
+_profile_current() { _profile_json | _json_path current; }
+
+_profile_list() {
+    local js
+    js=$(_profile_json) || die "cannot read $PROFILES_YAML (PyYAML or ruby required)"
+    PROFILE_JSON="$js" "$PY" - <<'PY'
+import json, os, datetime
+d = json.loads(os.environ["PROFILE_JSON"])
+cur = d.get("current", "")
+remotes = [(i, it) for i, it in enumerate(d.get("items", [])) if it.get("type") == "remote"]
+if not remotes:
+    print("No remote subscription profiles found.")
+    raise SystemExit(0)
+now = datetime.datetime.now()
+
+print(f"{'':2} {'#':>2}  {'NAME':<28} {'PROFILE':<26} {'DATA':<26} {'EXPIRES':<18} UPDATED")
+for idx, it in remotes:
+    name = it.get("name") or it.get("uid")
+    extra = it.get("extra") or {}
+    used = int(extra.get("upload") or 0) + int(extra.get("download") or 0)
+    total = int(extra.get("total") or 0)
+    data = "n/a" if not total else f"{used/1e9:.1f}/{total/1e9:.1f} GB ({used*100/total:.0f}%)"
+    exp = "n/a"
+    if extra.get("expire"):
+        dt = datetime.datetime.fromtimestamp(int(extra["expire"]))
+        days = (dt - now).days
+        exp = dt.strftime("%Y-%m-%d") + (f" ({days}d)" if days >= 0 else " (expired)")
+    upd = it.get("updated")
+    upd_s = datetime.datetime.fromtimestamp(int(upd)).strftime("%Y-%m-%d %H:%M") if upd else "never"
+    mark = "*" if it.get("uid") == cur else " "
+    print(f"{mark:2} {idx:>2}  {name[:28]:<28} {it.get('uid',''):<26} {data:<26} {exp:<18} {upd_s}")
+print()
+print("(*) = active.  Use: clashctl profile use <index|uid|name>")
+PY
+}
+
+_profile_resolve() { # target -> uid on stdout
+    local target="$1" js
+    js=$(_profile_json) || return 1
+    PROFILE_JSON="$js" "$PY" - "$target" <<'PY'
+import json, os, sys
+d = json.loads(os.environ["PROFILE_JSON"])
+t = sys.argv[1]
+items = d.get("items", [])
+cur = d.get("current", "")
+if t in ("", "current", "."):
+    print(cur)
+    raise SystemExit(0)
+for it in items:
+    if it.get("uid") == t:
+        print(t)
+        raise SystemExit(0)
+rem = [it for it in items if it.get("type") == "remote"]
+if t.isdigit():
+    i = int(t)
+    if 0 <= i < len(rem):
+        print(rem[i]["uid"])
+        raise SystemExit(0)
+lt = t.lower()
+for it in rem:
+    if (it.get("name") or "").lower() == lt:
+        print(it["uid"])
+        raise SystemExit(0)
+for it in rem:
+    if lt in (it.get("name") or "").lower():
+        print(it["uid"])
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+}
+
+_profile_field() { # uid dotted.path
+    local uid="$1" path="$2" js
+    js=$(_profile_json) || return 1
+    PROFILE_JSON="$js" "$PY" - "$uid" "$path" <<'PY'
+import json, os, sys
+d = json.loads(os.environ["PROFILE_JSON"])
+uid, path = sys.argv[1], sys.argv[2]
+for it in d.get("items", []):
+    if it.get("uid") == uid:
+        v = it
+        for p in path.split("."):
+            v = v.get(p) if isinstance(v, dict) else None
+        print("" if v is None else v)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+}
+
+# Mutating edits of profiles.yaml.  Rewrites the file atomically; the cosmetic
+# header comment is dropped, which Clash Verge tolerates.
+_profiles_edit() { # subcommand args...
+    _need_yaml_py
+    local sub="$1"; shift
+    PROFILES_YAML="$PROFILES_YAML" "$YAML_PY" - "$sub" "$@" <<'PY'
+import json, os, sys, tempfile, yaml
+
+path = os.environ["PROFILES_YAML"]
+sub = sys.argv[1]
+args = sys.argv[2:]
+
+with open(path, encoding="utf-8") as f:
+    d = yaml.safe_load(f) or {}
+items = d.setdefault("items", [])
+
+if sub == "set-current":
+    uid = args[0]
+    if not any(i.get("uid") == uid for i in items):
+        raise SystemExit(f"unknown profile uid: {uid}")
+    d["current"] = uid
+
+elif sub == "update-meta":
+    uid, updated, extra = args[0], int(args[1]), json.loads(args[2] or "{}")
+    for i in items:
+        if i.get("uid") == uid:
+            i["updated"] = updated
+            if extra:
+                e = i.setdefault("extra", {})
+                for k, v in extra.items():
+                    if v is not None:
+                        try:
+                            e[k] = int(v)
+                        except (TypeError, ValueError):
+                            pass
+            break
+    else:
+        raise SystemExit(f"unknown profile uid: {uid}")
+
+elif sub == "add":
+    uid, name, url, updated, extra = (
+        args[0], args[1], args[2], int(args[3]), json.loads(args[4] or "{}"))
+    if any(i.get("uid") == uid for i in items):
+        raise SystemExit(f"profile already exists: {uid}")
+    d["items"].append({
+        "uid": uid,
+        "type": "remote",
+        "name": name,
+        "file": f"{uid}.yaml",
+        "url": url,
+        "updated": updated,
+        "extra": extra,
+        "option": {"update_interval": 1440, "allow_auto_update": True},
+    })
+
+elif sub == "remove":
+    uid = args[0]
+    d["items"] = [i for i in items if i.get("uid") != uid]
+    if d.get("current") == uid:
+        rem = [i for i in d["items"] if i.get("type") == "remote"]
+        d["current"] = rem[0]["uid"] if rem else ""
+
+else:
+    raise SystemExit(f"unknown edit command: {sub}")
+
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".profiles.", text=True)
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    yaml.safe_dump(d, f, sort_keys=False, allow_unicode=True,
+                   default_flow_style=False, width=4096)
+os.chmod(tmp, 0o644)
+os.replace(tmp, path)
+PY
+}
+
+_userinfo_json() { # headers file -> json
+    local hdr="$1" ui
+    ui=$(awk 'BEGIN{IGNORECASE=1} /^subscription-userinfo:/{sub(/^[^:]*:[[:space:]]*/,""); v=$0} END{if (v!="") print v}' "$hdr")
+    UI="$ui" "$PY" - <<'PY'
+import json, os
+out = {}
+for part in os.environ.get("UI", "").split(";"):
+    if "=" not in part:
+        continue
+    k, v = part.split("=", 1)
+    try:
+        out[k.strip()] = int(v.strip())
+    except ValueError:
+        pass
+print(json.dumps(out))
+PY
+}
+
+_validate_profile() { # file -> "nproxies ngroups nrules" or fail
+    local f="$1"
+    [[ -s "$f" ]] || return 1
+    if head -c 512 "$f" | grep -qi '<html\|<!doctype'; then
+        return 1
+    fi
+    local jf
+    jf=$(mktemp "$_tmpdir/validate.XXXXXX")
+    _yaml_to_json "$f" > "$jf" || return 1
+    "$PY" - "$jf" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    d = json.load(f)
+if not isinstance(d, dict):
+    sys.exit(1)
+proxies = d.get("proxies") or []
+providers = d.get("proxy-providers") or {}
+groups = d.get("proxy-groups") or []
+rules = d.get("rules") or []
+if not isinstance(proxies, list) or not (proxies or providers):
+    sys.exit(1)
+print(len(proxies), len(groups), len(rules))
+PY
+}
+
+_expected_groups_json() {
+    local jf
+    jf=$(mktemp "$_tmpdir/groups.XXXXXX")
+    _yaml_to_json "$1" > "$jf" || return 1
+    "$PY" - "$jf" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    d = json.load(f)
+print(json.dumps([g.get("name") for g in (d.get("proxy-groups") or []) if g.get("name")],
+                 ensure_ascii=False))
+PY
+}
+
+_download_profile() { # url out headers
+    local url="$1" out="$2" hdr="$3"
+    curl -fsSL --retry 2 --retry-delay 2 \
+        --connect-timeout 15 --max-time "$UPDATE_TIMEOUT" \
+        -A "$SUB_UA" -D "$hdr" -o "$out" "$url"
+}
+
+_new_uid() {
+    "$PY" -c '
+import secrets, string
+print("".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(12)))
+'
+}
+
+# ── status ────────────────────────────────────────────────────────────────────
 
 cmd_status() {
-    echo "=== Mihomo Status ==="
-    local config
-    config=$(api_get /configs 2>/dev/null)
-    echo "Version: $(api_get /version | python3 -c 'import sys,json;print(json.load(sys.stdin)["version"])' 2>/dev/null)"
-    echo "Mode:    $(echo "$config" | python3 -c 'import sys,json;print(json.load(sys.stdin)["mode"])' 2>/dev/null)"
-    echo "TUN:     $(echo "$config" | python3 -c 'import sys,json;print("enabled" if json.load(sys.stdin)["tun"]["enable"] else "disabled")' 2>/dev/null)"
-    echo "$config" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-bind = d.get('bind-address','127.0.0.1')
-bind = '127.0.0.1' if bind == '*' else bind
-http_p   = d.get('port','?')
-socks_p  = d.get('socks-port','?')
-mixed_p  = d.get('mixed-port','?')
-tun      = d.get('tun',{})
-tun_ip   = (tun.get('inet4-address',['?'])[0]).split('/')[0]
-tun_dev  = tun.get('device','?')
-tun_stack = tun.get('stack','?')
-# DNS mode is in the config file, not the API
-import yaml
-with open('$CLASH_CONFIG') as f: fconf = yaml.safe_load(f)
-dns_mode = fconf.get('dns',{}).get('enhanced-mode','?')
-print(f'HTTP:    {bind}:{http_p} | SOCKS: {bind}:{socks_p} | Mixed: {bind}:{mixed_p}')
-print(f'TUN IP:  {tun_ip} ({tun_dev}, {tun_stack}, {dns_mode})')
-"
-    echo ""
-    echo "=== Active Profile ==="
-    python3 -c "
-import yaml, sys
-with open('$PROFILES_YAML') as f: data = yaml.safe_load(f)
-curr = data.get('current','')
-for item in data.get('items',[]):
-    if item['uid'] == curr:
-        name = item.get('name', item['uid'])
-        t = item['type']
-        url = item.get('url','N/A')
-        updated = item.get('updated','?')
-        extra = item.get('extra',{})
-        used = extra.get('upload',0)+extra.get('download',0)
-        total = extra.get('total',0)
-        expire = extra.get('expire',0)
-        import datetime
-        exp_str = datetime.datetime.fromtimestamp(expire).strftime('%Y-%m-%d') if expire else 'N/A'
-        print(f'  Profile: {name} ({t})')
-        print(f'  URL:     {url}')
-        print(f'  Usage:   {used/1e9:.1f} GB / {total/1e9:.1f} GB ({(used*100/total) if total else 0:.0f}%)')
-        print(f'  Expires: {exp_str}')
-        break
-" 2>/dev/null || echo "  (could not parse profiles)"
-    echo ""
-    echo "=== Proxy Groups ==="
-    mihomosh proxy view 2>/dev/null || api_get /group | python3 -c "
-import sys,json
-data=json.load(sys.stdin)
-for p in data.get('proxies',[]):
-    name=p['name']; now=p.get('now',''); t=p['type']
-    print(f'  {name}({t}) -> {now}')
-" 2>/dev/null
-}
+    local cfg="{}" ver="{}" pjson="{}" api_desc="down"
+    local prox_file="$_tmpdir/status-proxies.json"
+    printf '{}' > "$prox_file"
+    if _api_discover; then
+        cfg=$(_api_json /configs || echo '{}')
+        ver=$(_api_json /version || echo '{}')
+        _api_json /proxies > "$prox_file" || printf '{}' > "$prox_file"
+        if [[ "$API_KIND" == socket ]]; then
+            api_desc="unix:$API_SOCK"
+        else
+            api_desc="$API_URL"
+        fi
+    fi
+    pjson=$(_profile_json 2>/dev/null || echo '{}')
 
-cmd_proxies() {
-    echo "=== Proxy Groups (current selection shown) ==="
-    mihomosh proxy view 2>/dev/null || api_get /group | python3 -c "
-import sys,json
-data=json.load(sys.stdin)
-for p in data.get('proxies',[]):
-    name=p['name']; now=p.get('now',''); t=p['type']
-    print(f'  {name}({t}) -> {now}')
-"
-}
+    local tun_dev="no"
+    if ip link show Mihomo >/dev/null 2>&1; then tun_dev="yes"; fi
 
-cmd_switch() {
-    echo "Launching interactive proxy switcher..."
-    mihomosh proxy update 2>/dev/null || echo "mihomosh not available - install via: eget SamuNatsu/mihomosh"
-    echo ""
-    cmd_test
-}
-
-cmd_mode() {
-    local new_mode="${1:-}"
-    local current
-    current=$(api_get /configs | python3 -c 'import sys,json;print(json.load(sys.stdin)["mode"])' 2>/dev/null)
-
-    if [ -z "$new_mode" ]; then
-        echo "Current mode: $current"
-        echo "Usage: clashctl mode [rule|global|direct]"
-        return
+    local sys_mode="n/a" sys_detail=""
+    if have gsettings; then
+        sys_mode=$(gsettings get org.gnome.system.proxy mode 2>/dev/null | tr -d "'" || echo "n/a")
+        if [[ "$sys_mode" == "manual" ]]; then
+            local h p
+            h=$(gsettings get org.gnome.system.proxy.http host 2>/dev/null | tr -d "'")
+            p=$(gsettings get org.gnome.system.proxy.http port 2>/dev/null)
+            sys_detail=" http://$h:$p"
+        fi
     fi
 
-    case "$new_mode" in
-        rule|global|direct) ;;
-        *) echo "Invalid mode: $new_mode. Use: rule, global, or direct"; return 1 ;;
-    esac
+    CFG="$cfg" VER="$ver" PROFILE_JSON="$pjson" PROXIES_FILE="$prox_file" \
+    API_DESC="$api_desc" TUN_DEV="$tun_dev" SYS_MODE="$sys_mode" SYS_DETAIL="$sys_detail" \
+    GUI_PID="$(_gui_pid)" CORE_PID="$(_core_pid)" SERVICE_STATE="$(_service_state)" \
+    "$PY" - <<'PY'
+import json, os, datetime
 
-    if [ "$new_mode" = "$current" ]; then
-        echo "Mode is already '$current'"
-        return
-    fi
+def jload(k):
+    try:
+        return json.loads(os.environ.get(k) or "{}")
+    except Exception:
+        return {}
 
-    echo "Switching mode: $current -> $new_mode"
-    api_patch /configs "{\"mode\":\"$new_mode\"}"
-    echo "Done."
+cfg, ver = jload("CFG"), jload("VER")
+try:
+    with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
+        proxies = json.load(f).get("proxies", {})
+except Exception:
+    proxies = {}
+profile = jload("PROFILE_JSON")
+core_pid = os.environ.get("CORE_PID") or ""
+gui_pid = os.environ.get("GUI_PID") or ""
+svc = os.environ.get("SERVICE_STATE") or "unknown"
+api = os.environ.get("API_DESC") or "down"
+
+print()
+if core_pid:
+    print(f"  Core      running  mihomo {ver.get('version','?')}  (pid {core_pid})")
+else:
+    print("  Core      DOWN")
+print(f"  API       {api}")
+print(f"  GUI       {'running (pid ' + gui_pid + ')' if gui_pid else 'not running'}"
+      f"   service: {svc}")
+
+if cfg:
+    tun = cfg.get("tun") or {}
+    dev_up = os.environ.get("TUN_DEV") == "yes"
+    addr = (tun.get("inet4-address") or ["?"])[0]
+    print(f"  Mode      {cfg.get('mode','?')}")
+    print(f"  TUN       {'on ' if tun.get('enable') else 'off'}  device={tun.get('device','?')}"
+          f" stack={tun.get('stack','?')} addr={addr} link={'up' if dev_up else 'DOWN'}")
+    if os.environ.get("SYS_MODE") != "n/a":
+        print(f"  SysProxy  {os.environ.get('SYS_MODE')}{os.environ.get('SYS_DETAIL','')}")
+    print(f"  Ports     mixed={cfg.get('mixed-port','?')} socks={cfg.get('socks-port','?')}"
+          f" http={cfg.get('port','?')} bind={cfg.get('bind-address','?')}"
+          f" allow-lan={cfg.get('allow-lan','?')}")
+
+cur = profile.get("current", "")
+item = next((i for i in profile.get("items", []) if i.get("uid") == cur), None)
+print()
+if item:
+    name = item.get("name") or cur
+    extra = item.get("extra") or {}
+    used = int(extra.get("upload") or 0) + int(extra.get("download") or 0)
+    total = int(extra.get("total") or 0)
+    upd = item.get("updated")
+    upd_s = datetime.datetime.fromtimestamp(int(upd)).strftime("%Y-%m-%d %H:%M") if upd else "never"
+    exp = ""
+    if extra.get("expire"):
+        exp = "  expires " + datetime.datetime.fromtimestamp(int(extra["expire"])).strftime("%Y-%m-%d")
+    usage = f"{used/1e9:.1f}/{total/1e9:.1f} GB" if total else "usage n/a"
+    print(f"  Profile   {name}  [{cur}]  {usage}{exp}  updated {upd_s}")
+else:
+    print("  Profile   (none)")
+
+groups = [(n, p) for n, p in proxies.items()
+          if p.get("type") in ("Selector", "URLTest", "Fallback", "LoadBalance")]
+if groups:
+    print()
+    print("  Groups")
+    for n, p in groups:
+        print(f"    {n:<22} {p.get('type',''):<9} -> {p.get('now','')}")
+print()
+PY
 }
 
-cmd_tun() {
-    local action="${1:-}"
-    local current
-    current=$(api_get /configs | python3 -c 'import sys,json;print("on" if json.load(sys.stdin)["tun"]["enable"] else "off")' 2>/dev/null)
+# ── core lifecycle ────────────────────────────────────────────────────────────
 
-    if [ -z "$action" ]; then
-        echo "TUN is currently: $current"
-        echo "Usage: clashctl tun [on|off]"
-        return
+cmd_start() {
+    if _api_discover; then
+        ok "core already running (mihomo $(_mihomo_version))"
+        return 0
     fi
 
-    case "$action" in
-        on)  new_state="true" ;;
-        off) new_state="false" ;;
-        *) echo "Invalid: $action. Use: on or off"; return 1 ;;
-    esac
-
-    if [ "$action" = "$current" ]; then
-        echo "TUN is already $current"
-        return
+    if [[ -n "$(_gui_pid)" ]]; then
+        warn "GUI is running but the core is down — restarting the GUI to recover the service session"
+        _gui_stop
     fi
 
-    echo "Turning TUN $action..."
-    if [ "$action" = "off" ]; then
-        # PATCH disable works instantly
-        api_patch /configs "{\"tun\":{\"enable\":false}}"
-        _sync_clash_tun "false"
+    info "Starting Clash Verge..."
+    _gui_start || die "could not start the Clash Verge GUI"
+
+    if ! _wait_api "$START_TIMEOUT"; then
+        err "core did not come up within ${START_TIMEOUT}s"
+        err "check: journalctl -u clash-verge-service -n 40 --no-pager"
+        err "       tail -40 $DATA_DIR/logs/latest.log"
+        return 1
+    fi
+    ok "core is up (mihomo $(_mihomo_version))"
+    local tun
+    tun=$(_cfg_get tun.enable 2>/dev/null || true)
+    if [[ "$tun" == "True" || "$tun" == "true" ]]; then
+        ok "TUN is enabled"
     else
-        # PATCH enable is broken in mihomo — must update config file and restart kernel
-        _sync_clash_tun "true"
-        api_post /restart >/dev/null
+        warn "TUN is disabled (clashctl tun on)"
+    fi
+}
+
+cmd_stop() {
+    local force=0
+    if [[ "${1:-}" == "--force" ]]; then force=1; fi
+
+    if ! _api_discover && [[ -z "$(_core_pid)" ]]; then
+        ok "core is already stopped"
+        return 0
+    fi
+
+    local pid
+    pid=$(_gui_pid)
+    if [[ -n "$pid" ]]; then
+        info "Quitting Clash Verge (pid $pid) — the service stops the core with it"
+        _gui_stop
+        local i
+        for i in $(seq 1 20); do
+            if [[ -z "$(_core_pid)" ]]; then
+                ok "core stopped"
+                return 0
+            fi
+            sleep 0.5
+        done
+        err "core is still running; the service may be supervising it"
+        return 1
+    fi
+
+    if [[ "$force" == 1 ]]; then
+        local cpid
+        cpid=$(_core_pid)
+        if [[ -z "$cpid" ]]; then ok "core is already stopped"; return 0; fi
+        warn "killing core pid $cpid directly; the service may restart it"
+        kill -TERM "$cpid" 2>/dev/null || true
         sleep 2
+        return 0
     fi
-    _sync_verge_key "enable_tun_mode" "$action"
-    echo "Done. (verge.yaml synced; GUI may need restart to reflect change)"
-}
 
-cmd_update() {
-    echo "=== Updating VPN Subscription ==="
-    echo "Option 1: Restart clash-verge-service (full refresh, re-downloads subscriptions)"
-    echo "Option 2: Config reload only (reloads current config from disk)"
-    echo ""
-    if [ "${1:-}" = "full" ]; then
-        echo "Restarting clash-verge-service..."
-        systemctl --user restart clash-verge-service 2>/dev/null || sudo systemctl restart clash-verge-service
-        sleep 3
-        echo "Done. Service restarted."
-    else
-        echo "Doing config reload (use 'clashctl update full' for full subscription refresh)..."
-        api_put /configs?force=true
-        echo "Config reloaded."
-    fi
-    sleep 1
-    cmd_proxies
-}
-
-cmd_log() {
-    echo "=== Live Mihomo Log (Ctrl-C to exit) ==="
-    mihomosh inspect log 2>/dev/null || {
-        echo "mihomosh not available. Using journalctl instead:"
-        journalctl -u clash-verge-service -f --no-pager
-    }
-}
-
-cmd_traffic() {
-    echo "=== Real-time Traffic (Ctrl-C to exit) ==="
-    mihomosh inspect traffic 2>/dev/null || echo "mihomosh not available - install via: eget SamuNatsu/mihomosh"
-}
-
-cmd_connections() {
-    echo "=== Active Connections ==="
-    mihomosh connection view 2>/dev/null || api_get /connections | python3 -c "
-import sys,json
-data=json.load(sys.stdin)
-for c in data.get('connections',[])[:20]:
-    meta=c.get('metadata',{})
-    chain=c.get('chains',[])
-    print(f'  {meta.get(\"network\",\"\")} {meta.get(\"destinationIP\",\"\")}:{meta.get(\"destinationPort\",\"\")}  host={meta.get(\"host\",\"\")}  chain={\" -> \".join(chain) if chain else \"-\"}')
-    print(f'    process={meta.get(\"process\",\"\")}  rule={c.get(\"rule\",\"\")}')
-"
+    err "the core is running without a GUI owner; refusing to guess"
+    info "start the GUI and run '$PROG stop', or use '$PROG stop --force' to kill the core process"
+    return 1
 }
 
 cmd_restart() {
-    echo "Restarting mihomo kernel..."
-    result=$(api_post /restart)
-    echo "Result: $result"
-    sleep 2
-    cmd_status
+    if ! _api_discover; then
+        warn "core is down — starting it instead of restarting"
+        cmd_start
+        return
+    fi
+    info "Restarting mihomo core in place..."
+    if ! _api POST /restart "" 30; then
+        _api_error
+        return 1
+    fi
+    sleep 1
+    if _wait_api 20; then
+        ok "core restarted (mihomo $(_mihomo_version))"
+    else
+        err "core did not come back after restart"
+        return 1
+    fi
 }
 
-cmd_profile() {
-    local action="${1:-list}"
-    local target="${2:-}"
+cmd_reload() {
+    _require_api
+    info "Reloading runtime config from disk..."
+    if _api PUT "/configs?force=true" '{}' 30; then
+        ok "config reloaded"
+    else
+        _api_error
+        return 1
+    fi
+}
+
+# ── mode / TUN / system proxy ─────────────────────────────────────────────────
+
+cmd_mode() {
+    _require_api
+    local new="${1:-}" cur
+    cur=$(_cfg_get mode 2>/dev/null || true)
+
+    if [[ -z "$new" ]]; then
+        say "Current mode: ${B}${cur}${R}"
+        say "Usage: $PROG mode [rule|global|direct]"
+        return 0
+    fi
+
+    case "$new" in
+        rule|global|direct) ;;
+        *) die "invalid mode '$new' (use rule, global or direct)" ;;
+    esac
+
+    if [[ "$new" == "$cur" ]]; then
+        ok "mode is already '$cur'"
+        return 0
+    fi
+
+    if _api PATCH /configs "{\"mode\":\"$new\"}"; then
+        ok "mode: $cur -> $new"
+    else
+        _api_error
+        return 1
+    fi
+}
+
+cmd_tun() {
+    _require_api
+    local action="${1:-status}" cfg
+
+    _tun_patch() { # key value
+        local key="$1" val="$2" body
+        cfg=$(_cfg) || return 1
+        body=$(CFG="$cfg" "$PY" - "$key" "$val" <<'PY'
+import json, os, sys
+d = json.loads(os.environ["CFG"])
+t = dict(d.get("tun") or {})
+k, v = sys.argv[1], sys.argv[2]
+if k == "enable":
+    t["enable"] = v.lower() in ("1", "true", "on", "yes")
+elif k == "mtu":
+    t["mtu"] = int(v)
+else:
+    t[k] = v
+print(json.dumps({"tun": t}))
+PY
+)
+        _api PATCH /configs "$body"
+    }
 
     case "$action" in
-        list|ls)
-            _profile_list ;;
-        switch|use)
-            _profile_switch "$target" ;;
+        status)
+            cfg=$(_cfg) || { _api_error; return 1; }
+            CFG="$cfg" "$PY" - <<'PY'
+import json, os
+c = json.loads(os.environ["CFG"])
+t = c.get("tun") or {}
+print(f"TUN        {'on' if t.get('enable') else 'off'}")
+print(f"device     {t.get('device','?')}")
+print(f"stack      {t.get('stack','?')}")
+print(f"mtu        {t.get('mtu','?')}")
+print(f"addr4      {', '.join(t.get('inet4-address') or []) or '-'}")
+print(f"addr6      {', '.join(t.get('inet6-address') or []) or '-'}")
+print(f"auto-route {t.get('auto-route')}   auto-detect {t.get('auto-detect-interface')}")
+PY
+            if ip link show Mihomo >/dev/null 2>&1; then
+                ok "kernel device Mihomo is up"
+            else
+                warn "kernel device Mihomo is absent"
+            fi
+            ;;
+        on|off)
+            local want=false
+            if [[ "$action" == on ]]; then want=true; fi
+            if _tun_patch enable "$want"; then
+                _sync_verge enable_tun_mode "$action"
+                ok "TUN $action"
+                sleep 1
+                if [[ "$action" == on ]]; then
+                    if ip link show Mihomo >/dev/null 2>&1; then
+                        ok "device Mihomo is up"
+                    else
+                        warn "device Mihomo did not appear"
+                    fi
+                else
+                    if ip link show Mihomo >/dev/null 2>&1; then
+                        warn "device Mihomo is still present"
+                    else
+                        ok "device Mihomo removed"
+                    fi
+                fi
+            else
+                _api_error
+                return 1
+            fi
+            ;;
+        toggle)
+            cfg=$(_cfg) || return 1
+            if [[ "$(printf '%s' "$cfg" | _json_path tun.enable)" == "True" ]]; then
+                cmd_tun off
+            else
+                cmd_tun on
+            fi
+            ;;
+        stack)
+            local st="${2:-}"
+            case "$st" in
+                system|gvisor|mixed|mips) ;;
+                *) die "usage: $PROG tun stack <system|gvisor|mixed|mips>" ;;
+            esac
+            if _tun_patch stack "$st"; then ok "TUN stack -> $st"; else _api_error; return 1; fi
+            ;;
+        device)
+            local dev="${2:-}"
+            [[ -n "$dev" ]] || die "usage: $PROG tun device <name>"
+            if _tun_patch device "$dev"; then ok "TUN device -> $dev"; else _api_error; return 1; fi
+            ;;
+        mtu)
+            local mtu="${2:-}"
+            [[ "$mtu" =~ ^[0-9]+$ ]] || die "usage: $PROG tun mtu <number>"
+            if _tun_patch mtu "$mtu"; then ok "TUN mtu -> $mtu"; else _api_error; return 1; fi
+            ;;
         *)
-            echo "Usage: clashctl profile [list|switch <uid|name>]"
-            _profile_list
-            return 1 ;;
+            die "usage: $PROG tun [on|off|toggle|status|stack <s>|device <d>|mtu <n>]"
+            ;;
     esac
 }
 
-_profile_list() {
-    python3 -c "
-import yaml
-with open('$PROFILES_YAML') as f: data = yaml.safe_load(f)
-curr = data.get('current','')
-remotes = [(i,item) for i,item in enumerate(data.get('items',[])) if item.get('type')=='remote']
-if not remotes:
-    print('No remote subscription profiles found.')
-    exit()
-for idx,item in remotes:
-    active = ' [ACTIVE]' if item['uid']==curr else ''
-    name = item.get('name','(unnamed)')
-    extra = item.get('extra',{})
-    used = extra.get('upload',0)+extra.get('download',0)
-    total = extra.get('total',0)
-    if total:
-        pct = f' ({used*100/total:.0f}%)'
-        gb = f'{used/1e9:.1f}GB/{total/1e9:.1f}GB'
-    else:
-        pct = ''
-        gb = 'N/A'
-    import datetime
-    exp_ts = extra.get('expire',0)
-    exp = datetime.datetime.fromtimestamp(exp_ts).strftime('%Y-%m-%d') if exp_ts else 'N/A'
-    days_left = ((datetime.datetime.fromtimestamp(exp_ts)-datetime.datetime.now()).days) if exp_ts else -1
-    exp_str = f'{exp}' + (f' ({days_left}d left)' if days_left>=0 else '')
-    print(f'[{idx}] {name}{active}')
-    print(f'     UID:  {item[\"uid\"]}')
-    print(f'     Data: {gb}{pct}  |  Expires: {exp_str}')
-    print()
-"
+_sysproxy_ports() {
+    local mixed http
+    mixed=$(_cfg_get mixed-port 2>/dev/null || true)
+    http=$(_cfg_get port 2>/dev/null || true)
+    printf '%s %s\n' "${mixed:-7897}" "${http:-7899}"
 }
 
-_profile_switch() {
-    local target="$1"
-    if [ -z "${target:-}" ]; then
-        echo "ERROR: Specify a profile UID or index number."
-        echo ""
-        _profile_list
-        return 1
-    fi
-
-    # Resolve target to UID
-    local uid
-    if echo "$target" | grep -qE '^[0-9]+$'; then
-        # Numeric index
-        uid=$(python3 -c "
-import yaml
-with open('$PROFILES_YAML') as f: data = yaml.safe_load(f)
-remotes = [item['uid'] for item in data.get('items',[]) if item.get('type')=='remote']
-idx = $target
-if 0 <= idx < len(remotes):
-    print(remotes[idx])
-" 2>/dev/null)
-    else
-        uid="$target"
-    fi
-
-    if [ -z "${uid:-}" ]; then
-        echo "ERROR: Profile '$target' not found."
-        echo ""
-        _profile_list
-        return 1
-    fi
-
-    # Get current profile
-    local current
-    current=$(python3 -c "
-import yaml
-with open('$PROFILES_YAML') as f:
-    print(yaml.safe_load(f).get('current',''))
-" 2>/dev/null)
-
-    if [ "${uid:-}" = "$current" ]; then
-        echo "Already using profile: $uid"
-        return
-    fi
-
-    # Get name for display
-    local name
-    name=$(python3 -c "
-import yaml
-with open('$PROFILES_YAML') as f: data = yaml.safe_load(f)
-for item in data.get('items',[]):
-    if item.get('uid')=='$uid':
-        print(item.get('name','(unnamed)'))
-" 2>/dev/null)
-
-    echo "Switching profile: $current -> ${name:-$uid} ($uid)"
-    echo "Updating profiles.yaml..."
-    _sed_inplace "s/^current:.*/current: ${uid}/" "$PROFILES_YAML" 2>/dev/null
-
-    echo "Restarting clash-verge-service to apply new profile..."
-    sudo systemctl restart clash-verge-service 2>/dev/null
-    sleep 3
-    echo "Done."
-    echo ""
-    clashctl status 2>&1 | head -6
-}
-
-cmd_list_subscriptions() {
-    echo "=== Subscription Profiles ==="
-    _profile_list
-}
-
-
-cmd_webui() {
+cmd_sysproxy() {
     local action="${1:-status}"
 
+    if [[ "$PLATFORM" == macos ]]; then
+        die "system proxy control is not implemented for macOS in clashctl; use the Clash Verge GUI"
+    fi
+    have gsettings || die "gsettings not found (GNOME/GSettings is required for system proxy control)"
+
+    local sp=org.gnome.system.proxy
+    local mixed http
+    read -r mixed http < <(_sysproxy_ports)
+
+    _bypass_list() {
+        local b=""
+        if [[ -f "$VERGE_YAML" ]]; then
+            b=$(sed -n 's/^system_proxy_bypass:[[:space:]]*//p' "$VERGE_YAML" | head -1 | tr -d '"' || true)
+        fi
+        [[ -n "$b" ]] || b="localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,::1,172.24.0.0/16"
+        B="$b" "$PY" - <<'PY'
+import os
+items = [x.strip() for x in os.environ["B"].split(",") if x.strip()]
+print("[" + ", ".join("'" + i.replace("'", "") + "'" for i in items) + "]")
+PY
+    }
+
     case "$action" in
-        start)
-            _webui_start ;;
-        stop)
-            _webui_stop ;;
         status)
-            _webui_status ;;
-        update)
-            _webui_update ;;
+            local mode host port detail=""
+            mode=$(gsettings get "$sp" mode | tr -d "'")
+            host=$(gsettings get "$sp.http" host | tr -d "'")
+            port=$(gsettings get "$sp.http" port)
+            if [[ "$mode" == manual ]]; then detail="  http://$host:$port"; fi
+            say "System proxy: ${B}${mode}${R}${detail}"
+            if [[ -f "$VERGE_YAML" ]]; then
+                local v
+                v=$(sed -n 's/^enable_system_proxy:[[:space:]]*//p' "$VERGE_YAML" | head -1)
+                say "GUI setting:   enable_system_proxy=$v"
+                if { [[ "$mode" == manual && "$v" != "true" ]] || [[ "$mode" != manual && "$v" == "true" ]]; }; then
+                    warn "desynchronised: gsettings and verge.yaml disagree"
+                fi
+            fi
+            ;;
+        on|off|toggle)
+            if [[ "$action" == toggle ]]; then
+                if [[ "$(gsettings get "$sp" mode | tr -d "'")" == manual ]]; then
+                    action=off
+                else
+                    action=on
+                fi
+            fi
+            if [[ "$action" == on ]]; then
+                gsettings set "$sp" use-same-proxy true
+                gsettings set "$sp.http" host '127.0.0.1'
+                gsettings set "$sp.http" port "$mixed"
+                gsettings set "$sp.https" host '127.0.0.1'
+                gsettings set "$sp.https" port "$mixed"
+                gsettings set "$sp.socks" host '127.0.0.1'
+                gsettings set "$sp.socks" port "$mixed"
+                gsettings set "$sp" ignore-hosts "$(_bypass_list)"
+                gsettings set "$sp" mode 'manual'
+                _sync_verge enable_system_proxy true
+                ok "system proxy on (127.0.0.1:$mixed)"
+            else
+                gsettings set "$sp" mode 'none'
+                _sync_verge enable_system_proxy false
+                ok "system proxy off"
+            fi
+            ;;
         *)
-            echo "Usage: clashctl webui [start|stop|status|update]"
-            echo ""
-            _webui_status
-            return 1 ;;
+            die "usage: $PROG sysproxy [on|off|toggle|status]"
+            ;;
     esac
 }
 
-# Ensure an origin is present in clash-verge.yaml CORS allowlist,
-# then reload the mihomo kernel if a change was made.
-_ensure_cors_origin() {
-    local origin="$1"
-    if grep -qF "$origin" "$CLASH_CONFIG" 2>/dev/null; then
-        return  # already present
-    fi
-    # Insert before the allow-private-network line
-    _sed_inplace "s|^  allow-private-network:|  - ${origin}\n  allow-private-network:|" "$CLASH_CONFIG" 2>/dev/null
-    # Reload kernel so change takes effect immediately
-    curl -s -X POST --unix-socket "$SOCK" http://localhost/restart >/dev/null 2>&1
-    sleep 2
+# ── proxies ───────────────────────────────────────────────────────────────────
+
+cmd_proxies() {
+    _require_api
+    local prox_file="$_tmpdir/proxies.json"
+    _api_json /proxies > "$prox_file" || { _api_error; return 1; }
+
+    PROXIES_FILE="$prox_file" "$PY" - <<'PY'
+import json, os
+with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
+    d = json.load(f).get("proxies", {})
+groups = [(n, p) for n, p in d.items()
+          if p.get("type") in ("Selector", "URLTest", "Fallback", "LoadBalance")]
+if not groups:
+    print("No proxy groups found.")
+    raise SystemExit(0)
+groups.sort(key=lambda x: (x[1].get("type") != "Selector", x[0]))
+print(f"{'GROUP':<24} {'TYPE':<9} {'NOW':<34} NODES")
+for n, p in groups:
+    print(f"{n[:24]:<24} {p.get('type',''):<9} {str(p.get('now',''))[:34]:<34} {len(p.get('all',[]))}")
+PY
 }
 
-
-_webui_start() {
-    # Check if already running
-    if [ -f "$WEBUI_PIDFILE" ]; then
-        local pid
-        pid=$(cat "$WEBUI_PIDFILE" 2>/dev/null)
-        if kill -0 "$pid" 2>/dev/null; then
-            echo "Web UI already running (PID $pid) on http://127.0.0.1:$WEBUI_PORT"
-            echo "SSH tunnel: ssh -L $WEBUI_PORT:localhost:$WEBUI_PORT user@host"
-            return
-        fi
-        rm -f "$WEBUI_PIDFILE"
+_proxy_list_group() {
+    local group="${1:-}" prox_file
+    if [[ -z "$group" ]]; then
+        cmd_proxies
+        say ""
+        info "usage: $PROG proxy list <group>"
+        return 0
     fi
+    _require_api
+    prox_file="$_tmpdir/group-proxies.json"
+    _api_json /proxies > "$prox_file" || { _api_error; return 1; }
+    PROXIES_FILE="$prox_file" GROUP="$group" "$PY" - <<'PY'
+import json, os, sys
+with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
+    d = json.load(f).get("proxies", {})
+g = d.get(os.environ["GROUP"])
+if not g:
+    print(f"No such group: {os.environ['GROUP']}", file=sys.stderr)
+    raise SystemExit(1)
+now = g.get("now", "")
+print(f"{g.get('name')} ({g.get('type')}) -> {now}")
+print()
+print(f"{'':2} {'NODE':<46} {'TYPE':<10} {'DELAY':>8}")
+for name in g.get("all", []):
+    p = d.get(name, {})
+    hist = p.get("history") or []
+    delay = hist[-1].get("delay") if hist else None
+    ds = f"{delay} ms" if delay and delay > 0 else "-"
+    mark = "*" if name == now else " "
+    print(f"{mark:2} {name[:46]:<46} {p.get('type','?'):<10} {ds:>8}")
+PY
+}
 
-    # Ensure metacubexd is downloaded
-    if [ ! -f "$WEBUI_DIR/index.html" ]; then
-        _webui_update || return 1
-    fi
-
-    # Ensure our origin is in mihomo's CORS allowlist
-    _ensure_cors_origin "http://127.0.0.1:$WEBUI_PORT"
-    _ensure_cors_origin "http://localhost:$WEBUI_PORT"
-
-    echo "Starting metacubexd web UI on http://127.0.0.1:$WEBUI_PORT ..."
-    mkdir -p "$WEBUI_DIR"
-    cd "$WEBUI_DIR"
-    python3 -m http.server "$WEBUI_PORT" --bind 127.0.0.1 &>/dev/null &
-    local pid=$!
-    echo "$pid" > "$WEBUI_PIDFILE"
-    sleep 0.5
-    if kill -0 "$pid" 2>/dev/null; then
-        echo "Started (PID $pid)."
-        echo ""
-        echo "  Local access:  http://127.0.0.1:$WEBUI_PORT"
-        echo "  Remote access: ssh -L $WEBUI_PORT:localhost:$WEBUI_PORT -L 9097:localhost:9097 $(hostname)"
-        echo ""
-        echo "  In the browser, set API Base URL to: http://127.0.0.1:9097"
-        echo "  Secret: $SECRET"
+_set_proxy() { # group node
+    local group="$1" node="$2" body
+    body=$(_json_name_body "$node")
+    if _api PUT "/proxies/$(_urlencode "$group")" "$body"; then
+        ok "$group -> $node"
     else
-        echo "Failed to start."
-        rm -f "$WEBUI_PIDFILE"
+        _api_error
         return 1
     fi
 }
 
-_webui_stop() {
-    if [ ! -f "$WEBUI_PIDFILE" ]; then
-        echo "Web UI is not running."
+# Populate a bash array from newline-separated stdin.
+_read_lines() {
+    local -n _arr="$1"
+    _arr=()
+    local line
+    while IFS= read -r line; do
+        if [[ -n "$line" ]]; then _arr+=("$line"); fi
+    done
+}
+
+_choose_group() {
+    local -a opts=()
+    _read_lines opts < <(_api_json /proxies | "$PY" -c '
+import json, sys
+d = json.load(sys.stdin).get("proxies", {})
+for n, p in d.items():
+    if p.get("type") in ("Selector", "URLTest", "Fallback", "LoadBalance"):
+        print(n)
+')
+    [[ ${#opts[@]} -gt 0 ]] || return 1
+    if [[ -t 0 && -t 1 ]] && have fzf; then
+        printf '%s\n' "${opts[@]}" | fzf --height=60% --reverse --prompt='group> '
         return
     fi
-    local pid
-    pid=$(cat "$WEBUI_PIDFILE" 2>/dev/null)
-    if [ -n "${pid:-}" ] && kill "$pid" 2>/dev/null; then
-        echo "Stopped web UI (PID $pid)."
-        rm -f "$WEBUI_PIDFILE"
-    else
-        echo "Web UI was not running (stale PID file cleaned)."
-        rm -f "$WEBUI_PIDFILE"
-    fi
+    local PS3="group> " opt
+    select opt in "${opts[@]}"; do
+        if [[ -n "${opt:-}" ]]; then printf '%s\n' "$opt"; return 0; fi
+    done
+    return 1
 }
 
-_webui_status() {
-    if [ -f "$WEBUI_PIDFILE" ]; then
-        local pid
-        pid=$(cat "$WEBUI_PIDFILE" 2>/dev/null)
-        if kill -0 "$pid" 2>/dev/null; then
-            echo "Web UI: RUNNING (PID $pid) on http://127.0.0.1:$WEBUI_PORT"
-            echo "SSH:    ssh -L $WEBUI_PORT:localhost:$WEBUI_PORT -L 9097:localhost:9097 $(hostname)"
-        else
-            echo "Web UI: STOPPED (stale PID file)"
-            rm -f "$WEBUI_PIDFILE"
-        fi
-    else
-        echo "Web UI: STOPPED"
-        echo "Start with: clashctl webui start"
+_choose_node() {
+    local group="$1"
+    local -a opts=()
+    _read_lines opts < <(_api_json "/proxies/$(_urlencode "$group")" | "$PY" -c '
+import json, sys
+for n in json.load(sys.stdin).get("all", []):
+    print(n)
+')
+    [[ ${#opts[@]} -gt 0 ]] || return 1
+    if [[ -t 0 && -t 1 ]] && have fzf; then
+        printf '%s\n' "${opts[@]}" | fzf --height=60% --reverse --prompt='node> '
+        return
     fi
-    # Show version if installed
-    if [ -f "$WEBUI_DIR/index.html" ]; then
-        local ver
-        ver=$(head -1 "$WEBUI_DIR/index.html" 2>/dev/null | grep -oP 'v[\d.]+' | head -1)
-        echo "Version: ${ver:-unknown}"
-    else
-        echo "Version: not installed (run 'clashctl webui update' to download)"
-    fi
+    local PS3="node> " opt
+    select opt in "${opts[@]}"; do
+        if [[ -n "${opt:-}" ]]; then printf '%s\n' "$opt"; return 0; fi
+    done
+    return 1
 }
 
-_webui_update() {
-    echo "Downloading latest metacubexd (static web UI)..."
-    mkdir -p "$WEBUI_DIR"
+cmd_switch() {
+    local group="${1:-}" node="${2:-}"
+    _require_api
 
-    # Get latest release download URL
-    local dl_url
-    dl_url=$(curl -sL 'https://api.github.com/repos/metacubex/metacubexd/releases/latest' 2>/dev/null | \
-        python3 -c "import sys,json; r=json.load(sys.stdin); print([a['browser_download_url'] for a in r['assets'] if a['name']=='compressed-dist.tgz'][0])" 2>/dev/null)
+    if [[ -z "$group" ]]; then
+        group=$(_choose_group) || die "no group selected"
+    fi
+    if [[ -z "$node" ]]; then
+        node=$(_choose_node "$group") || die "no node selected"
+    fi
+    _set_proxy "$group" "$node"
+}
 
-    if [ -z "${dl_url:-}" ]; then
-        echo "ERROR: Could not find download URL. Is GitHub reachable?"
+cmd_use() {
+    local group="${1:-}" node="${2:-}"
+    [[ -n "$group" && -n "$node" ]] || die "usage: $PROG use <group> <node>"
+    _require_api
+    _set_proxy "$group" "$node"
+}
+
+cmd_delay() {
+    _require_api
+    local group="${1:-}" timeout="$DELAY_TIMEOUT"
+
+    if [[ -z "$group" ]]; then
+        cmd_proxies
+        say ""
+        info "Usage: $PROG delay <group>"
+        return 0
+    fi
+
+    local enc_g enc_u max_wait results
+    enc_g=$(_urlencode "$group")
+    enc_u=$(_urlencode "$DELAY_URL")
+    max_wait=$(( timeout / 1000 * 2 + 8 ))
+
+    say "Testing $group against $DELAY_URL (timeout ${timeout}ms)..."
+    if ! _api GET "/group/$enc_g/delay?url=$enc_u&timeout=$timeout" "" "$max_wait"; then
+        _api_error
         return 1
     fi
+    results="$API_BODY"
 
-    echo "Downloading $dl_url ..."
-    local tmpdir
-    tmpdir=$(mktemp -d)
-    curl -sL -o "$tmpdir/metacubexd.tgz" "$dl_url" 2>/dev/null
-    if [ ! -s "$tmpdir/metacubexd.tgz" ]; then
-        echo "ERROR: Download failed."
-        rm -rf "$tmpdir"
-        return 1
-    fi
-
-    # Extract (tgz contains a single directory, we want its contents)
-    echo "Extracting to $WEBUI_DIR ..."
-    rm -rf "$WEBUI_DIR"/*
-    tar xzf "$tmpdir/metacubexd.tgz" -C "$tmpdir" 2>/dev/null
-    local src
-    src=$(find "$tmpdir" -maxdepth 2 -name "index.html" -not -path "$WEBUI_DIR/*" 2>/dev/null | head -1)
-    if [ -n "${src:-}" ]; then
-        cp -r "$(dirname "$src")"/* "$WEBUI_DIR/"
-    else
-        # Fallback: try to copy everything
-        find "$tmpdir" -maxdepth 2 -mindepth 1 -not -name "*.tgz" -exec cp -r {} "$WEBUI_DIR/" \; 2>/dev/null
-    fi
-    rm -rf "$tmpdir"
-
-    if [ -f "$WEBUI_DIR/index.html" ]; then
-        echo "Updated successfully."
-    else
-        echo "WARNING: Extraction may have failed (no index.html found)."
-    fi
+    RESULTS="$results" GROUP="$group" "$PY" - <<'PY'
+import json, os
+d = json.loads(os.environ["RESULTS"] or "{}")
+if not isinstance(d, dict) or not d:
+    print("(no results — all nodes timed out?)")
+    raise SystemExit(0)
+rows = []
+for name, val in d.items():
+    delay = val if isinstance(val, (int, float)) else (val or {}).get("delay", -1)
+    rows.append((delay if delay and delay > 0 else 10**9, name, delay))
+rows.sort()
+reach = sum(1 for r in rows if r[0] < 10**9)
+print(f"{'NODE':<46} {'DELAY':>9}")
+for _, name, delay in rows:
+    print(f"{name[:46]:<46} {'TIMEOUT' if delay is None or delay <= 0 else str(delay) + ' ms':>9}")
+print(f"\n{reach}/{len(rows)} reachable")
+PY
 }
 
-# Rewrite mihomosh config to point at Clash Verge Rev's mihomo kernel.
-# Fixes mihomo-path, mihomo-api, and mihomo-secret to match the current setup.
-_fix_mihomosh_config() {
-    local dir
-    dir=$(dirname "$MIHOMOSH_CONFIG")
-    if [ ! -d "$dir" ]; then
-        mkdir -p "$dir" || return 1
-    fi
-
-    local need_rewrite=0
-
-    # Ensure config exists with baseline content
-    if [ ! -f "$MIHOMOSH_CONFIG" ]; then
-        cat > "$MIHOMOSH_CONFIG" << 'MIHOMOSHEOF'
-## Mihomosh configs
-
-# Mihomo config file path (REQUIRED)
-# Mihomo external controller URL (REQUIRED)
-# Mihomo external controller secret (Optional)
-# Log level
-log-level: info
-# Proxy mode
-mode: rule
-# HTTP(S) port
-port: 7890
-# Allow LAN
-allow-lan: false
-# Allow IPv6
-allow-ipv6: true
-# Unified delay
-unified-delay: true
-MIHOMOSHEOF
-    fi
-
-    # --- fix mihomo-path ---
-    local cur_path
-    cur_path=$(grep -E '^[[:space:]]*mihomo-path:[[:space:]]*' "$MIHOMOSH_CONFIG" 2>/dev/null | sed 's/^[^:]*:[[:space:]]*//' | xargs)
-    if [ "${cur_path:-}" != "$CLASH_CONFIG" ]; then
-        echo "  FIXING mihomo-path: ${cur_path:-'(unset)'} -> $CLASH_CONFIG"
-        if grep -qE '^[[:space:]]*mihomo-path:' "$MIHOMOSH_CONFIG" 2>/dev/null; then
-            _sed_inplace "s|^mihomo-path:.*|mihomo-path: $CLASH_CONFIG|" "$MIHOMOSH_CONFIG"
-        else
-            _sed_inplace -e '2a\' -e "mihomo-path: $CLASH_CONFIG" "$MIHOMOSH_CONFIG"
-        fi
-        need_rewrite=1
-    else
-        echo "  OK    mihomo-path: $cur_path"
-    fi
-
-    # --- fix mihomo-api ---
-    local cur_api
-    cur_api=$(grep -E '^[[:space:]]*mihomo-api:[[:space:]]*' "$MIHOMOSH_CONFIG" 2>/dev/null | sed 's/^[^:]*:[[:space:]]*//' | xargs)
-    local expect_api="http://127.0.0.1:9097"
-    if [ "${cur_api:-}" != "$expect_api" ]; then
-        echo "  FIXING mihomo-api: ${cur_api:-'(unset)'} -> $expect_api"
-        if grep -qE '^[[:space:]]*mihomo-api:' "$MIHOMOSH_CONFIG" 2>/dev/null; then
-            _sed_inplace "s|^mihomo-api:.*|mihomo-api: $expect_api|" "$MIHOMOSH_CONFIG"
-        else
-            _sed_inplace -e '/^mihomo-path:/a\' -e "mihomo-api: $expect_api" "$MIHOMOSH_CONFIG"
-        fi
-        need_rewrite=1
-    else
-        echo "  OK    mihomo-api: $cur_api"
-    fi
-
-    # --- fix mihomo-secret (handles both '#mihomo-secret:' and 'mihomo-secret:') ---
-    local cur_secret
-    cur_secret=$(grep -E '^#?[[:space:]]*mihomo-secret:[[:space:]]*' "$MIHOMOSH_CONFIG" 2>/dev/null | sed 's/^[^:]*:[[:space:]]*//' | xargs)
-    if [ "${cur_secret:-}" != "$SECRET" ]; then
-        echo "  FIXING mihomo-secret: ${cur_secret:-'(unset)'} -> $SECRET"
-        if grep -qE '^#?[[:space:]]*mihomo-secret:' "$MIHOMOSH_CONFIG" 2>/dev/null; then
-            _sed_inplace -E "s|^#?mihomo-secret:.*|mihomo-secret: $SECRET|" "$MIHOMOSH_CONFIG"
-        else
-            _sed_inplace -e '/^mihomo-api:/a\' -e "mihomo-secret: $SECRET" "$MIHOMOSH_CONFIG"
-        fi
-        need_rewrite=1
-    else
-        echo "  OK    mihomo-secret: set (matches CLASH_SECRET)"
-    fi
-
-    if [ $need_rewrite -eq 1 ]; then
-        echo ""
-        echo "  Mihomosh config fixed. Run 'clashctl check' to verify."
-    fi
-}
-
-cmd_check() {
-    local fix_mode="${1:-}"
-    if [ "$fix_mode" = "--fix" ]; then
-        _fix_mihomosh_config
-        fix_mode="--fix"
-    else
-        fix_mode=""
-    fi
-
-    echo "=== Checking Mihomosh Config ==="
-    echo "Config file: $MIHOMOSH_CONFIG"
-    echo ""
-
-    local ok=0
-
-    # --- check config file exists ---
-    if [ ! -f "$MIHOMOSH_CONFIG" ]; then
-        echo "  FAIL  mihomosh config not found"
-        ok=1
-    else
-        echo "  OK    config file exists"
-    fi
-
-    # --- check mihomo-path ---
-    local cfg_path
-    cfg_path=$(grep -E '^[[:space:]]*mihomo-path:[[:space:]]*' "$MIHOMOSH_CONFIG" 2>/dev/null | sed 's/^[^:]*:[[:space:]]*//' | xargs)
-    if [ -z "${cfg_path:-}" ]; then
-        echo "  FAIL  mihomo-path: not set"
-        ok=1
-    elif [ ! -f "$cfg_path" ]; then
-        echo "  FAIL  mihomo-path: '$cfg_path' does not exist"
-        ok=1
-    elif [ "$cfg_path" != "$CLASH_CONFIG" ]; then
-        echo "  WARN  mihomo-path: '$cfg_path' (expected: '$CLASH_CONFIG')"
-    else
-        echo "  OK    mihomo-path: $cfg_path"
-    fi
-
-    # --- check mihomo-api ---
-    local cfg_api
-    cfg_api=$(grep -E '^[[:space:]]*mihomo-api:[[:space:]]*' "$MIHOMOSH_CONFIG" 2>/dev/null | sed 's/^[^:]*:[[:space:]]*//' | xargs)
-    if [ -z "${cfg_api:-}" ]; then
-        echo "  FAIL  mihomo-api: not set"
-        ok=1
-    else
-        echo "  OK    mihomo-api: $cfg_api"
-    fi
-
-    # --- check mihomo-secret ---
-    local cfg_secret
-    cfg_secret=$(grep -E '^#?[[:space:]]*mihomo-secret:[[:space:]]*' "$MIHOMOSH_CONFIG" 2>/dev/null | sed 's/^[^:]*:[[:space:]]*//' | xargs)
-    if [ -z "${cfg_secret:-}" ]; then
-        echo "  WARN  mihomo-secret: not set. Set CLASH_SECRET or add to config."
-    elif [ "${cfg_secret:-}" != "$SECRET" ]; then
-        echo "  WARN  mihomo-secret in config ('$cfg_secret') differs from CLASH_SECRET ('$SECRET')"
-    else
-        echo "  OK    mihomo-secret: set (matches CLASH_SECRET)"
-    fi
-
-    # --- check API reachable ---
-    echo ""
-    echo "=== Checking API Connectivity ==="
-    if api_get /version >/dev/null 2>&1; then
-        local ver
-        ver=$(api_get /version | python3 -c 'import sys,json;print(json.load(sys.stdin)["version"])' 2>/dev/null)
-        echo "  OK    API reachable via unix socket ($SOCK) — mihomo $ver"
-    else
-        echo "  FAIL  Cannot reach mihomo API via $SOCK"
-        ok=1
-    fi
-
-    # --- check mihomosh binary ---
-    if command -v mihomosh >/dev/null 2>&1; then
-        local mv
-        mv=$(mihomosh --version 2>/dev/null | head -1)
-        echo "  OK    mihomosh binary found: $mv"
-        # quick smoke test
-        if mihomosh inspect version >/dev/null 2>&1; then
-            echo "  OK    mihomosh can talk to mihomo API"
-        else
-            echo "  FAIL  mihomosh cannot reach API (check mihomo-api / mihomo-secret in config)"
-            ok=1
-        fi
-    else
-        echo "  WARN  mihomosh not found in PATH (install: eget SamuNatsu/mihomosh)"
-    fi
-
-    echo ""
-    if [ $ok -eq 0 ]; then
-        echo "All checks passed."
-    else
-        echo "Some checks failed — review the output above."
-    fi
-}
-
-cmd_test() {
-    local json_output=false
-    local urls=()
-    local connect_timeout=${TEST_CONNECT_TIMEOUT:-15}
-    local max_time=${TEST_MAX_TIME:-20}
-
-    # Parse args
+cmd_switch_auto() {
+    _require_api
+    local all=0 dry=0 group_filter=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --json) json_output=true; shift ;;
-            --connect-timeout) connect_timeout="$2"; shift 2 ;;
-            --max-time) max_time="$2"; shift 2 ;;
-            -*) echo "Unknown option: $1" >&2; return 1 ;;
+            --all) all=1; shift ;;
+            --dry-run) dry=1; shift ;;
+            --group) group_filter="${2:-}"; shift 2 ;;
+            -*) die "unknown option: $1" ;;
+            *) group_filter="$1"; shift ;;
+        esac
+    done
+
+    local groups prox_file="$_tmpdir/auto-proxies.json"
+    _api_json /proxies > "$prox_file" || { _api_error; return 1; }
+    groups=$(PROXIES_FILE="$prox_file" ALL="$all" FILTER="$group_filter" "$PY" - <<'PY'
+import json, os
+with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
+    d = json.load(f).get("proxies", {})
+out = []
+for n, p in d.items():
+    t = p.get("type")
+    if t not in ("Selector", "URLTest", "Fallback"):
+        continue
+    if t != "Selector" and os.environ.get("ALL") != "1":
+        continue
+    if os.environ.get("ALL") != "1" and n == "GLOBAL":
+        continue
+    if os.environ.get("FILTER") and os.environ["FILTER"] != n:
+        continue
+    out.append(n)
+print("\n".join(out))
+PY
+)
+    if [[ -z "$groups" ]]; then
+        warn "no switchable groups found"
+        return 1
+    fi
+
+    say "Delay-testing groups against $DELAY_URL"
+    say ""
+
+    local overall_best=999999 overall_node="" overall_group="" failed=0
+    local enc_u
+    enc_u=$(_urlencode "$DELAY_URL")
+
+    while IFS= read -r group; do
+        [[ -n "$group" ]] || continue
+        local enc_g results best best_node best_delay now max_wait
+        enc_g=$(_urlencode "$group")
+        max_wait=$(( DELAY_TIMEOUT / 1000 * 2 + 8 ))
+
+        if ! _api GET "/group/$enc_g/delay?url=$enc_u&timeout=$DELAY_TIMEOUT" "" "$max_wait"; then
+            warn "$group: delay test failed (HTTP ${API_CODE:-?})"
+            failed=1
+            continue
+        fi
+        results="$API_BODY"
+
+        best=$(RESULTS="$results" "$PY" - <<'PY'
+import json, os
+d = json.loads(os.environ["RESULTS"] or "{}")
+best = None
+for name, val in (d.items() if isinstance(d, dict) else []):
+    delay = val if isinstance(val, (int, float)) else (val or {}).get("delay", -1)
+    if delay and delay > 0 and (best is None or delay < best[1]):
+        best = (name, delay)
+print(f"{best[0]}\t{best[1]}" if best else "")
+PY
+)
+        if [[ -z "$best" ]]; then
+            warn "$group: all nodes timed out"
+            failed=1
+            continue
+        fi
+        best_node=${best%%$'\t'*}
+        best_delay=${best##*$'\t'}
+
+        now=$(_api_json "/proxies/$enc_g" | _json_path now || true)
+        if (( best_delay < overall_best )); then
+            overall_best=$best_delay
+            overall_node=$best_node
+            overall_group=$group
+        fi
+
+        if [[ "$now" == "$best_node" ]]; then
+            say "  ${CYN}${group}${R}: best ${best_node} (${best_delay} ms) — already selected"
+        elif [[ "$dry" == 1 ]]; then
+            say "  ${CYN}${group}${R}: would switch ${now:-?} -> ${best_node} (${best_delay} ms)"
+        else
+            say "  ${CYN}${group}${R}: switching ${now:-?} -> ${best_node} (${best_delay} ms)"
+            if ! _set_proxy "$group" "$best_node" >/dev/null; then
+                warn "$group: switch failed"
+                failed=1
+            fi
+        fi
+    done <<< "$groups"
+
+    say ""
+    if [[ -n "$overall_node" ]]; then
+        say "Summary: fastest ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms)"
+    else
+        say "Summary: no reachable nodes"
+        return 1
+    fi
+    return "$failed"
+}
+
+# ── connectivity test ─────────────────────────────────────────────────────────
+
+cmd_test() {
+    local json=0 force_proxy=0
+    local urls=()
+    local connect_timeout="${TEST_CONNECT_TIMEOUT:-15}"
+    local max_time="${TEST_MAX_TIME:-25}"
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=1; shift ;;
+            --proxy) force_proxy=1; shift ;;
+            --connect-timeout) connect_timeout="${2:?}"; shift 2 ;;
+            --max-time) max_time="${2:?}"; shift 2 ;;
+            -*) die "unknown option: $1" ;;
             *) urls+=("$1"); shift ;;
         esac
     done
 
-    # Default URLs if none specified
-    if [ ${#urls[@]} -eq 0 ]; then
-        urls=("https://github.com" "https://google.com")
+    [[ ${#urls[@]} -gt 0 ]] || urls=("https://github.com" "https://www.gstatic.com/generate_204")
+
+    local -a cargs=(curl -o /dev/null -s -w '%{http_code} %{time_connect} %{time_total}'
+                    --connect-timeout "$connect_timeout" --max-time "$max_time")
+    if [[ "$force_proxy" == 1 ]]; then
+        if _api_discover; then
+            local mp
+            mp=$(_cfg_get mixed-port 2>/dev/null || true)
+            cargs+=(--proxy "http://127.0.0.1:${mp:-7897}")
+        else
+            warn "--proxy requested but the core is down; testing direct"
+        fi
     fi
 
-    if [ "$json_output" = true ]; then
-        # ---- JSON output (machine-parseable) ----
-        local entries=""
-        local json_ok=0
-        for url in "${urls[@]}"; do
-            local result
-            result=$(curl -o /dev/null -s -w '%{http_code} %{time_connect} %{time_total}' --connect-timeout "$connect_timeout" --max-time "$max_time" "$url" 2>/dev/null)
-            local code=-1 connect=-1 total=-1 ok_val=0
-            if [ -n "${result:-}" ]; then
-                read -r code connect total <<< "$result"
-                if [ "${code:-0}" -ge 200 ] && [ "${code:-0}" -lt 400 ]; then
-                    ok_val=1
-                else
-                    json_ok=1
-                fi
-            else
-                json_ok=1
-            fi
-            local entry
-            entry=$(python3 -c "import json; print(json.dumps({'url':'$url','http_code':${code:-0},'connect':${connect:--1},'total':${total:--1},'ok':$ok_val}))")
-            if [ -z "$entries" ]; then entries="$entry"; else entries="$entries,$entry"; fi
-        done
-        echo "[$entries]"
-        return $json_ok
-    fi
-
-    # ---- Human-readable output ----
-    echo "=== VPN Connectivity Test ==="
-    echo ""
-
-    local all_ok=0
+    local all_ok=0 entries="" url result code connect total name entry okv
     for url in "${urls[@]}"; do
-        local name
-        name=$(python3 -c "from urllib.parse import urlparse; print(urlparse('$url').hostname)")
-        local result
-        result=$(curl -o /dev/null -s -w '%{http_code} %{time_connect} %{time_total}' --connect-timeout "$connect_timeout" --max-time "$max_time" "$url" 2>/dev/null)
-
-        if [ -z "${result:-}" ]; then
-            printf "  %-20s FAIL - no response (VPN may be down)\n" "$name"
+        result=$("${cargs[@]}" "$url" 2>/dev/null) || result=""
+        code=0; connect=-1; total=-1; okv=0
+        if [[ -n "$result" ]]; then
+            read -r code connect total <<< "$result"
+            if [[ "$code" =~ ^[0-9]+$ ]]; then
+                code=$((10#$code))
+            else
+                code=0
+            fi
+            if (( code >= 200 && code < 400 )); then okv=1; else all_ok=1; fi
+        else
             all_ok=1
-            continue
         fi
 
-        local code connect total
-        read -r code connect total <<< "$result"
-
-        if [ "${code:-0}" -ge 200 ] && [ "${code:-0}" -lt 400 ]; then
-            printf "  %-20s HTTP %s  connect: %5.2fs  total: %5.2fs\n" "$name" "$code" "$connect" "$total"
+        if [[ "$json" == 1 ]]; then
+            entry=$("$PY" -c '
+import json, sys
+url, code, connect, total, okv = sys.argv[1:6]
+print(json.dumps({"url": url, "http_code": int(float(code or 0)),
+                  "connect": float(connect or -1), "total": float(total or -1),
+                  "ok": okv == "1"}))
+' "$url" "$code" "$connect" "$total" "$okv")
+            entries+="${entries:+,}$entry"
         else
-            printf "  %-20s HTTP %s  connect: %5.2fs  total: %5.2fs  (unexpected status)\n" "$name" "${code:-?}" "${connect:-?}" "${total:-?}"
-            all_ok=1
+            name=$("$PY" -c 'import sys, urllib.parse; print(urllib.parse.urlsplit(sys.argv[1]).hostname or sys.argv[1])' "$url" 2>/dev/null || echo "$url")
+            if [[ "$okv" == 1 ]]; then
+                printf "  %-28s HTTP %-3s  connect %6.2fs  total %6.2fs\n" "$name" "$code" "$connect" "$total"
+            else
+                printf "  %-28s %sFAIL%s HTTP %-3s  connect %6.2fs  total %6.2fs\n" \
+                    "$name" "$RED" "$R" "$code" "${connect:--1}" "${total:--1}"
+            fi
         fi
     done
 
-    echo ""
-    if [ $all_ok -eq 0 ]; then
-        echo "VPN is working correctly."
-    else
-        echo "One or more targets unreachable — check VPN status with 'clashctl status'."
+    if [[ "$json" == 1 ]]; then
+        printf '[%s]\n' "$entries"
+        return "$all_ok"
     fi
-    return $all_ok
+
+    say ""
+    if [[ "$all_ok" == 0 ]]; then
+        ok "VPN is working correctly."
+    else
+        err "one or more targets unreachable — try: $PROG status  |  $PROG switch-auto"
+    fi
+    return "$all_ok"
 }
 
-cmd_switch_auto() {
-    echo "=== Auto-switching to Fastest Proxy ==="
-    local testurl="${DELAY_URL:-https://www.gstatic.com/generate_204}"
-    local timeout="${DELAY_TIMEOUT:-5000}"
-    echo "Test URL: $testurl (timeout: ${timeout}ms)"
-    echo ""
+# ── connections / logs / traffic ──────────────────────────────────────────────
 
-    # Find all selector/URLTest/Fallback groups
-    local groups
-    groups=$(api_get /group 2>/dev/null | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-for g in data.get('proxies',[]):
-    t = g.get('type','')
-    if t in ('Selector','URLTest','Fallback','LoadBalance'):
-        print(g['name'])
-" 2>/dev/null)
+cmd_connections() {
+    local action="${1:-list}"
+    _require_api
 
-    if [ -z "$groups" ]; then
-        echo "  No switchable proxy groups found."
-        return 1
+    case "$action" in
+        list|"")
+            local js
+            js=$(_api_json /connections) || { _api_error; return 1; }
+            CONNS="$js" "$PY" - <<'PY'
+import json, os
+d = json.loads(os.environ["CONNS"] or "{}")
+conns = d.get("connections") or []
+if not conns:
+    print("No active connections.")
+    raise SystemExit(0)
+print(f"{'NET':<5} {'HOST / DEST':<48} {'CHAIN':<28} PROCESS")
+for c in conns[:40]:
+    m = c.get("metadata") or {}
+    host = m.get("host") or m.get("destinationIP") or "?"
+    dest = f"{host}:{m.get('destinationPort','?')}"
+    chain = " -> ".join(c.get("chains") or []) or "-"
+    print(f"{m.get('network',''):<5} {dest[:48]:<48} {chain[:28]:<28} {m.get('process','') or '-'}")
+if len(conns) > 40:
+    print(f"... {len(conns)-40} more")
+PY
+            ;;
+        close)
+            local filter="${2:-}"
+            if [[ "$filter" == "--all" || -z "$filter" ]]; then
+                if _api DELETE /connections; then ok "all connections closed"; else _api_error; return 1; fi
+                return
+            fi
+            local js ids
+            js=$(_api_json /connections) || return 1
+            ids=$(CONNS="$js" FILTER="$filter" "$PY" - <<'PY'
+import json, os
+d = json.loads(os.environ["CONNS"]).get("connections") or []
+f = os.environ["FILTER"].lower()
+for c in d:
+    m = c.get("metadata") or {}
+    blob = " ".join(str(x) for x in (m.get("host"), m.get("destinationIP"),
+                                     m.get("process"), c.get("rule")) if x).lower()
+    if f in blob:
+        print(c["id"])
+PY
+)
+            if [[ -z "$ids" ]]; then warn "no connections matched '$filter'"; return 1; fi
+            local n=0 id
+            while IFS= read -r id; do
+                if _api DELETE "/connections/$id" >/dev/null; then n=$((n+1)); fi
+            done <<< "$ids"
+            ok "closed $n connection(s)"
+            ;;
+        *)
+            die "usage: $PROG connections [list|close [filter|--all]]"
+            ;;
+    esac
+}
+
+cmd_log() {
+    if have mihomosh && [[ -t 1 ]]; then
+        exec mihomosh inspect log
     fi
-
-    local overall_best_delay=999999
-    local overall_best_proxy=""
-    local overall_best_group=""
-
-    while IFS= read -r group; do
-        [ -z "$group" ] && continue
-        echo "--- Group: $group ---"
-
-        local encoded encoded_url
-        encoded=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$group'))" 2>/dev/null)
-        encoded_url=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$testurl'))" 2>/dev/null)
-
-        local results
-        local max_wait=$((timeout * 2 / 1000 + 5))
-        results=$($CURL_SOCK --max-time "$max_wait" "http://localhost/group/${encoded}/delay?url=${encoded_url}&timeout=${timeout}" 2>/dev/null) || true
-
-        if [ -z "${results:-}" ]; then
-            echo "  No response from API"
-            echo ""
-            continue
-        fi
-
-        # Parse and find the fastest proxy in this group
-        local best_proxy best_delay
-        local read_result
-        read_result=$(echo "$results" | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-best_delay = 999999
-best_proxy = ''
-for name, val in data.items():
-    delay = val if isinstance(val, (int, float)) else val.get('delay', -1)
-    if 0 <= delay < best_delay:
-        best_delay = delay
-        best_proxy = name
-if best_proxy:
-    print(f'{best_proxy} {best_delay}')
-" 2>/dev/null)
-
-        if [ -z "$read_result" ]; then
-            echo "  All proxies timed out"
-            echo ""
-            continue
-        fi
-
-        best_proxy=$(echo "$read_result" | awk '{print $1}')
-        best_delay=$(echo "$read_result" | awk '{print $2}')
-
-        echo "  Best: $best_proxy ($best_delay ms)"
-
-        # Track overall best across all groups
-        if [ "$best_delay" -lt "$overall_best_delay" ] 2>/dev/null; then
-            overall_best_delay="$best_delay"
-            overall_best_proxy="$best_proxy"
-            overall_best_group="$group"
-        fi
-
-        # Switch this group to the best proxy
-        local now
-        now=$(api_get /group 2>/dev/null | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-for g in data.get('proxies',[]):
-    if g['name']=='$group':
-        print(g.get('now',''))
-" 2>/dev/null)
-
-        if [ "$now" = "$best_proxy" ]; then
-            echo "  Already selected, no switch needed."
-        else
-            echo "  Switching: $now -> $best_proxy ..."
-            local sw_encoded sw_pe
-            sw_encoded=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$group'))" 2>/dev/null)
-            sw_pe=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$best_proxy'))" 2>/dev/null)
-            $CURL_SOCK -X PUT "http://localhost/proxies/${sw_encoded}" -H 'Content-Type: application/json' -d "{\"name\":\"$best_proxy\"}" 2>/dev/null
-            echo "  Done."
-        fi
-        echo ""
-    done <<< "$groups"
-
-    if [ -n "$overall_best_proxy" ]; then
-        echo "=== Summary ==="
-        echo "Overall fastest: $overall_best_proxy in $overall_best_group ($overall_best_delay ms)"
+    _require_api
+    info "Streaming /logs (Ctrl-C to stop)..."
+    if [[ "$API_KIND" == socket ]]; then
+        curl -sN --unix-socket "$API_SOCK" "http://localhost/logs?level=info"
     else
-        echo "=== Summary ==="
-        echo "Could not find any working proxy."
-        return 1
+        curl -sN ${SECRET:+-H "Authorization: Bearer $SECRET"} "${API_URL:-http://127.0.0.1:$API_PORT}/logs?level=info"
     fi
 }
 
-cmd_delay() {
-    local group="${1:-}"
-    local timeout="${DELAY_TIMEOUT:-3000}"
-    local testurl="${DELAY_URL:-https://www.gstatic.com/generate_204}"
+cmd_traffic() {
+    if have mihomosh && [[ -t 1 ]]; then
+        exec mihomosh inspect traffic
+    fi
+    die "traffic view needs mihomosh (install: eget SamuNatsu/mihomosh)"
+}
 
-    # List selector-type groups if none specified
-    if [ -z "${group:-}" ]; then
-        echo "=== Proxy Groups (delay-testable) ==="
-        echo ""
-        api_get /group 2>/dev/null | python3 -c "
-import sys, json, shlex
-data = json.load(sys.stdin)
-for g in data.get('proxies',[]):
-    t = g.get('type','')
-    if t in ('Selector','URLTest','Fallback','LoadBalance'):
-        name = g.get('name','')
-        now = g.get('now','')
-        cnt = len(g.get('all',[]))
-        print(f'  {name}  ({t}, now={now}, {cnt} proxies)')
-        print(f'    clashctl delay {shlex.quote(name)}')
-        print()
-"
-        echo "Usage: clashctl delay <group-name>"
-        return
+# ── profiles (command surface) ────────────────────────────────────────────────
+
+cmd_profile() {
+    local action="${1:-list}"
+    shift || true
+
+    case "$action" in
+        list|ls)
+            _profile_list
+            ;;
+        use|switch)
+            cmd_profile_use "${1:-}"
+            ;;
+        update)
+            cmd_profile_update "${1:-current}"
+            ;;
+        show)
+            local uid
+            uid=$(_profile_resolve "${1:-}") || die "unknown profile: ${1:-}"
+            _profile_list | grep -F "$uid" || true
+            ;;
+        add)
+            cmd_profile_add "$@"
+            ;;
+        remove|rm)
+            cmd_profile_remove "$@"
+            ;;
+        *)
+            die "usage: $PROG profile [list|use <id>|update [id|all]|show <id>|add <url> [name]|remove <id>]"
+            ;;
+    esac
+}
+
+cmd_profile_use() {
+    local target="${1:-}" uid name cur
+    if [[ -z "$target" ]]; then
+        _profile_list
+        die "usage: $PROG profile use <index|uid|name>"
+    fi
+    uid=$(_profile_resolve "$target") || die "unknown profile: $target"
+    cur=$(_profile_current)
+    name=$(_profile_field "$uid" name 2>/dev/null || echo "$uid")
+
+    if [[ "$uid" == "$cur" ]]; then
+        ok "profile '$name' is already active"
+        return 0
     fi
 
-    # URL-encode the group name and test URL, then trigger delay test
-    local encoded encoded_url
-    encoded=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$group'))" 2>/dev/null)
-    encoded_url=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$testurl'))" 2>/dev/null)
+    _lock
+    local gui_was=0
+    if [[ -n "$(_gui_pid)" ]]; then gui_was=1; fi
 
-    echo "Testing latency for group: $group"
-    echo "URL: $testurl (timeout: ${timeout}ms)"
-    echo ""
+    if [[ "$gui_was" == 1 ]]; then
+        info "Stopping Clash Verge to change profiles..."
+        GUI_RESTORE_PENDING=1
+        _gui_stop
+    fi
 
-    local results
-    local max_wait=$((timeout * 2 / 1000 + 5))  # generous curl timeout: 2× proxy timeout + 5s buffer
-    results=$($CURL_SOCK --max-time "$max_wait" "http://localhost/group/${encoded}/delay?url=${encoded_url}&timeout=${timeout}" 2>/dev/null) || true
+    info "Activating profile: $name [$uid]"
+    _profiles_edit set-current "$uid"
 
-    if [ -z "${results:-}" ]; then
-        echo "No response from API — is the proxy group name correct?"
-        echo "Use 'clashctl delay' to list available groups."
+    if [[ "$gui_was" == 1 ]]; then
+        info "Restarting Clash Verge with the new profile..."
+        _gui_start || die "could not restart the GUI"
+        if ! _wait_api "$START_TIMEOUT"; then
+            err "core did not start with profile $uid — revert with: $PROG profile use $cur"
+            return 1
+        fi
+        GUI_RESTORE_PENDING=0
+        ok "profile $name is active (mihomo $(_mihomo_version))"
+    else
+        ok "profile $name set; it will apply on the next '$PROG start'"
+    fi
+}
+
+cmd_profile_update() {
+    local target="${1:-current}"
+    local all=0
+    if [[ "$target" == "all" || "$target" == "--all" ]]; then all=1; fi
+
+    _need_yaml_py
+    _lock
+
+    local -a uids=() names=() tmps=() extras=()
+    local uid name url out hdr meta counts js
+
+    if [[ "$all" == 1 ]]; then
+        js=$(_profile_json) || die "cannot read $PROFILES_YAML"
+        while IFS=$'\t' read -r uid name; do
+            if [[ -n "$uid" ]]; then uids+=("$uid"); names+=("$name"); fi
+        done < <(PROFILE_JSON="$js" "$PY" - <<'PY'
+import json, os
+d = json.loads(os.environ["PROFILE_JSON"])
+for i in d.get("items", []):
+    if i.get("type") == "remote":
+        print(f"{i.get('uid')}\t{i.get('name') or i.get('uid')}")
+PY
+)
+    else
+        uid=$(_profile_resolve "$target") || die "unknown profile: $target"
+        name=$(_profile_field "$uid" name 2>/dev/null || echo "$uid")
+        uids+=("$uid"); names+=("$name")
+    fi
+
+    if [[ ${#uids[@]} -eq 0 ]]; then die "no remote profiles to update"; fi
+
+    local expected_file="$_tmpdir/expected.txt"
+    local active_uid
+    active_uid=$(_profile_current)
+    : > "$expected_file"
+
+    # Download and validate everything before touching the running proxy.
+    local i
+    for i in "${!uids[@]}"; do
+        uid="${uids[$i]}"; name="${names[$i]}"
+        url=$(_profile_field "$uid" url 2>/dev/null || true)
+        if [[ -z "$url" ]]; then err "$name: no subscription URL"; return 1; fi
+
+        say "${B}Updating${R} $name [$uid]"
+        out="$_tmpdir/$uid.yaml"; hdr="$_tmpdir/$uid.hdr"
+        if ! _download_profile "$url" "$out" "$hdr"; then
+            err "$name: download failed"
+            return 1
+        fi
+        if ! counts=$(_validate_profile "$out"); then
+            err "$name: downloaded file is not a valid Clash config"
+            return 1
+        fi
+        meta=$(_userinfo_json "$hdr")
+        read -r np ng nr <<< "$counts"
+        say "  $np proxies, $ng groups, $nr rules"
+        tmps+=("$out"); extras+=("$meta")
+        if [[ "$uid" == "$active_uid" ]]; then
+            _expected_groups_json "$out" >> "$expected_file"
+        fi
+    done
+
+    local gui_was=0
+    if [[ -n "$(_gui_pid)" ]]; then gui_was=1; fi
+    local backup="$_tmpdir/backup"
+    mkdir -p "$backup"
+
+    if [[ "$gui_was" == 1 ]]; then
+        info "Stopping Clash Verge to install the new profile(s)..."
+        GUI_RESTORE_PENDING=1
+        _gui_stop
+    fi
+
+    cp -f "$PROFILES_YAML" "$backup/profiles.yaml"
+    local now installed=0
+    now=$(date +%s)
+
+    for i in "${!uids[@]}"; do
+        uid="${uids[$i]}"
+        if [[ -f "$PROFILES_DIR/$uid.yaml" ]]; then cp -f "$PROFILES_DIR/$uid.yaml" "$backup/$uid.yaml"; fi
+        if ! mv -f "${tmps[$i]}" "$PROFILES_DIR/$uid.yaml"; then
+            err "could not install $PROFILES_DIR/$uid.yaml"
+            break
+        fi
+        chmod 644 "$PROFILES_DIR/$uid.yaml" 2>/dev/null || true
+        if ! _profiles_edit update-meta "$uid" "$now" "${extras[$i]}"; then
+            err "could not update profiles.yaml for $uid"
+            break
+        fi
+        installed=$((installed+1))
+    done
+
+    if [[ "$installed" -ne ${#uids[@]} ]]; then
+        err "install failed — rolling back"
+        cp -f "$backup/profiles.yaml" "$PROFILES_YAML"
+        for i in "${!uids[@]}"; do
+            uid="${uids[$i]}"
+            if [[ -f "$backup/$uid.yaml" ]]; then cp -f "$backup/$uid.yaml" "$PROFILES_DIR/$uid.yaml"; fi
+        done
+        if [[ "$gui_was" == 1 ]]; then _gui_start; GUI_RESTORE_PENDING=0; fi
         return 1
     fi
 
-    echo "$results" | python3 -c "
-import sys, json
-data = json.load(sys.stdin)
-# Delay endpoint returns: {proxy_name: delay_ms, ...} where delay_ms is an int
-items = []
-for name, val in data.items():
-    delay = val if isinstance(val, (int, float)) else val.get('delay', -1)
-    items.append((delay if delay >= 0 else 999999, name, delay))
-if not items:
-    print('(empty results)')
-    sys.exit(0)
-items.sort()
-for delay, name, raw in items:
-    if raw < 0:
-        print(f'  {name:40s} TIMEOUT')
-    else:
-        print(f'  {name:40s} {raw:5d}ms')
-" 2>/dev/null || {
-        echo "(Could not parse delay results — raw response shown below)"
-        echo "$results" | head -5
+    if [[ "$gui_was" == 0 ]]; then
+        GUI_RESTORE_PENDING=0
+        ok "subscription file(s) updated; they will apply on the next '$PROG start'"
+        return 0
+    fi
+
+    info "Restarting Clash Verge to regenerate the runtime config..."
+    if ! _gui_start; then
+        err "could not restart the GUI — rolling back"
+        cp -f "$backup/profiles.yaml" "$PROFILES_YAML"
+        for i in "${!uids[@]}"; do
+            uid="${uids[$i]}"
+            if [[ -f "$backup/$uid.yaml" ]]; then cp -f "$backup/$uid.yaml" "$PROFILES_DIR/$uid.yaml"; fi
+        done
+        return 1
+    fi
+
+    if ! _wait_api "$START_TIMEOUT"; then
+        err "core did not start after the update — rolling back"
+        _gui_stop
+        cp -f "$backup/profiles.yaml" "$PROFILES_YAML"
+        for i in "${!uids[@]}"; do
+            uid="${uids[$i]}"
+            if [[ -f "$backup/$uid.yaml" ]]; then cp -f "$backup/$uid.yaml" "$PROFILES_DIR/$uid.yaml"; fi
+        done
+        _gui_start
+        GUI_RESTORE_PENDING=0
+        return 1
+    fi
+
+    # Verify the new groups are actually present in the runtime config.
+    local prox_file="$_tmpdir/verify-proxies.json"
+    _api_json /proxies > "$prox_file" || printf '{}' > "$prox_file"
+    if PROXIES_FILE="$prox_file" EXPECTED_FILE="$expected_file" "$PY" - <<'PY'
+import json, os, sys
+with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
+    have = set(json.load(f).get("proxies", {}))
+want = []
+with open(os.environ["EXPECTED_FILE"], encoding="utf-8") as f:
+    for line in f:
+        line = line.strip()
+        if line:
+            try:
+                want += json.loads(line)
+            except Exception:
+                pass
+missing = [w for w in want if w not in have]
+if missing:
+    print("missing groups: " + ", ".join(missing), file=sys.stderr)
+    sys.exit(1)
+PY
+    then
+        GUI_RESTORE_PENDING=0
+        ok "subscription updated and applied"
+    else
+        GUI_RESTORE_PENDING=0
+        warn "new profile is loaded but some proxy groups are missing; check the GUI"
+    fi
+}
+
+cmd_profile_add() {
+    local url="${1:-}" name="${2:-}"
+    if [[ -z "$url" ]]; then die "usage: $PROG profile add <url> [name]"; fi
+    _need_yaml_py
+    _lock
+
+    local uid out hdr counts extra
+    uid=$(_new_uid)
+    out="$_tmpdir/$uid.yaml"; hdr="$_tmpdir/$uid.hdr"
+    say "Downloading subscription..."
+    _download_profile "$url" "$out" "$hdr" || die "download failed"
+    counts=$(_validate_profile "$out") || die "not a valid Clash config"
+    if [[ -z "$name" ]]; then name="Subscription $uid"; fi
+
+    mkdir -p "$PROFILES_DIR"
+    mv -f "$out" "$PROFILES_DIR/$uid.yaml"
+    chmod 644 "$PROFILES_DIR/$uid.yaml" 2>/dev/null || true
+
+    extra=$(_userinfo_json "$hdr")
+    if ! _profiles_edit add "$uid" "$name" "$url" "$(date +%s)" "$extra"; then
+        rm -f "$PROFILES_DIR/$uid.yaml"
+        die "could not add profile to profiles.yaml"
+    fi
+    ok "added profile '$name' [$uid] (${counts%% *} proxies)"
+    info "run '$PROG profile use $uid' to activate it"
+}
+
+cmd_profile_remove() {
+    local target="${1:-}" force="${2:-}" uid answer
+    if [[ -z "$target" ]]; then die "usage: $PROG profile remove <uid|index|name> [--force]"; fi
+    uid=$(_profile_resolve "$target") || die "unknown profile: $target"
+    _need_yaml_py
+
+    if [[ "$force" != "--force" ]]; then
+        printf "Remove profile %s and its file? [y/N] " "$uid"
+        read -r answer
+        [[ "$answer" == [yY]* ]] || { say "cancelled"; return 1; }
+    fi
+
+    _profiles_edit remove "$uid"
+    rm -f "$PROFILES_DIR/$uid.yaml"
+    ok "removed profile $uid"
+}
+
+# ── doctor ────────────────────────────────────────────────────────────────────
+
+cmd_doctor() {
+    local fix=0
+    if [[ "${1:-}" == "--fix" ]]; then fix=1; fi
+    local fails=0 warns=0
+
+    _check() {
+        case "$1" in
+            ok)   printf '  %sOK%s   %s\n' "$GRN" "$R" "$2" ;;
+            warn) printf '  %sWARN%s %s\n' "$YEL" "$R" "$2"; warns=$((warns+1)) ;;
+            fail) printf '  %sFAIL%s %s\n' "$RED" "$R" "$2"; fails=$((fails+1)) ;;
+        esac
     }
-}
-cmd_usage() {
-    echo "clashctl - Terminal VPN control for Clash Verge Rev / Mihomo"
-    echo ""
-    echo "You need to install mihomosh (eget SamuNatsu/mihomosh) for full functionality."
-    echo ""
-    echo "Usage: clashctl COMMAND"
-    echo ""
-    echo "Commands:"
-    echo "  status        Show full status: version, mode, active profile, proxy groups"
-    echo "  proxies       List all proxy groups and current selections"
-    echo "  switch        Interactive proxy switcher (TUI)"
-    echo "  mode          Get/set proxy mode: rule, global, direct"
-    echo "  tun           Get/set TUN mode: on, off"
-    echo "  update        Refresh subscription / reload config"
-    echo "  log           Follow live mihomo logs"
-    echo "  traffic       Real-time traffic monitor"
-    echo "  connections   Show active connections"
-    echo "  restart       Restart mihomo kernel"
-    echo "  subs          List subscription profiles"
-    echo "  profile       List or switch subs (profile list|switch <uid|idx>)"
-    echo "  check         Verify mihomosh config and API connectivity (add --fix to auto-repair)"
-    echo "  test [URL...]  Test VPN connectivity (default: github.com, google.com)"
-    echo "  test --json   Machine-parseable JSON output with exit code"
-    echo "  delay         Ping all proxies in a group (delay <group>)"
-    echo "  switch-auto   Delay-test all groups and switch to the fastest proxy"
-    echo "  webui         Manage metacubexd web dashboard (start|stop|status|update)"
-    echo "  help          This help"
+
+    say "${B}clashctl doctor${R}"
+    say ""
+
+    if have curl; then _check ok "curl found"; else _check fail "curl not found"; fi
+    _check ok "python: $PY"
+    if [[ -n "$YAML_PY" ]]; then
+        _check ok "PyYAML: $YAML_PY"
+    else
+        _check warn "PyYAML not found (profile editing disabled)"
+    fi
+
+    if [[ -d "$DATA_DIR" ]]; then _check ok "data dir: $DATA_DIR"; else _check fail "data dir missing: $DATA_DIR"; fi
+    if [[ -r "$CLASH_CONFIG" ]]; then _check ok "runtime config: $CLASH_CONFIG"; else _check warn "runtime config missing"; fi
+    if [[ -r "$PROFILES_YAML" ]]; then _check ok "profiles: $PROFILES_YAML"; else _check warn "profiles.yaml missing"; fi
+
+    _api_reset
+    if _api_discover; then
+        local desc="unix:$API_SOCK"
+        if [[ "$API_KIND" == http ]]; then desc="$API_URL"; fi
+        _check ok "mihomo API reachable ($desc)"
+        local mode tun
+        mode=$(_cfg_get mode 2>/dev/null || true)
+        tun=$(_cfg_get tun.enable 2>/dev/null || true)
+        _check ok "mode=$mode tun=$tun"
+    else
+        _check fail "mihomo API unreachable (core down?)"
+    fi
+
+    if [[ -n "$(_core_pid)" ]]; then _check ok "core pid $(_core_pid)"; else _check warn "core process not running"; fi
+    if [[ -n "$(_gui_pid)" ]]; then _check ok "GUI pid $(_gui_pid)"; else _check warn "GUI not running"; fi
+    local svc
+    svc=$(_service_state)
+    if [[ "$svc" == active ]]; then _check ok "clash-verge-service: active"; else _check warn "clash-verge-service: $svc"; fi
+
+    if ip link show Mihomo >/dev/null 2>&1; then _check ok "TUN device Mihomo present"; else _check warn "TUN device Mihomo absent"; fi
+
+    if have gsettings; then
+        local m
+        m=$(gsettings get org.gnome.system.proxy mode 2>/dev/null | tr -d "'")
+        _check ok "system proxy mode: $m"
+    fi
+
+    if have mihomosh; then
+        _check ok "mihomosh: $(mihomosh --version 2>/dev/null | head -1)"
+    else
+        _check warn "mihomosh not installed (optional)"
+    fi
+
+    if [[ "$fix" == 1 ]]; then
+        say ""
+        say "Applying fixes..."
+        _fix_mihomosh_config
+        if _api_discover; then
+            local tun mode
+            tun=$(_cfg_get tun.enable 2>/dev/null || true)
+            if [[ "$tun" == "True" ]]; then _set_yaml_key "$VERGE_YAML" enable_tun_mode true; fi
+            if have gsettings; then
+                mode=$(gsettings get org.gnome.system.proxy mode 2>/dev/null | tr -d "'" || true)
+                if [[ "$mode" == manual ]]; then _set_yaml_key "$VERGE_YAML" enable_system_proxy true; fi
+                if [[ "$mode" == none ]]; then _set_yaml_key "$VERGE_YAML" enable_system_proxy false; fi
+            fi
+            ok "verge.yaml synced with the running core"
+        fi
+    fi
+
+    say ""
+    if [[ "$fails" -gt 0 ]]; then
+        err "$fails check(s) failed, $warns warning(s)"
+        return 1
+    fi
+    ok "all checks passed ($warns warning(s))"
 }
 
-# ----- main -----
-case "${1:-help}" in
-    status)      cmd_status ;;
-    proxies)     cmd_proxies ;;
-    switch)      cmd_switch ;;
-    mode)        cmd_mode "${2:-}" ;;
-    tun)         cmd_tun "${2:-}" ;;
-    update)      cmd_update "${2:-}" ;;
-    log)         cmd_log ;;
-    traffic)     cmd_traffic ;;
-    connections) cmd_connections ;;
-    restart)     cmd_restart ;;
-    subs)        cmd_list_subscriptions ;;
-    profile)     cmd_profile "${2:-list}" "${3:-}" ;;
-    check)       cmd_check "${2:-}" ;;
-    test)        cmd_test "${@:2}" ;;
-    delay)       cmd_delay "${2:-}" ;;
-    switch-auto) cmd_switch_auto ;;
-    webui)       cmd_webui "${2:-status}" ;;
-    help|--help|-h) cmd_usage ;;
-    *) echo "Unknown command: $1"; cmd_usage; exit 1 ;;
+_fix_mihomosh_config() {
+    local cfg="$MIHOMOSH_CONFIG" dir
+    dir=$(dirname "$cfg")
+    [[ -d "$dir" ]] || mkdir -p "$dir" || { warn "cannot create $dir"; return 1; }
+    [[ -f "$cfg" ]] || : > "$cfg"
+
+    local api="http://127.0.0.1:$API_PORT"
+    CFG="$cfg" API="$api" SECRET="${SECRET:-}" MPATH="$CLASH_CONFIG" "$PY" - <<'PY'
+import os, re, tempfile
+path = os.environ["CFG"]
+with open(path, encoding="utf-8") as f:
+    text = f.read()
+
+def setkey(text, key, val):
+    pat = re.compile(rf"^#?\s*{re.escape(key)}:\s*.*$", re.MULTILINE)
+    line = f"{key}: {val}"
+    if pat.search(text):
+        return pat.sub(line, text, count=1)
+    if text and not text.endswith("\n"):
+        text += "\n"
+    return text + line + "\n"
+
+text = setkey(text, "mihomo-path", os.environ["MPATH"])
+text = setkey(text, "mihomo-api", os.environ["API"])
+if os.environ.get("SECRET"):
+    text = setkey(text, "mihomo-secret", os.environ["SECRET"])
+
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".mihomosh.", text=True)
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    f.write(text)
+os.chmod(tmp, 0o600)
+os.replace(tmp, path)
+PY
+    chmod 600 "$cfg" 2>/dev/null || true
+    ok "mihomosh config updated: $cfg"
+}
+
+# ── API escape hatch ──────────────────────────────────────────────────────────
+
+cmd_api() {
+    local method="${1:-GET}" path="${2:-/version}" body="${3-}"
+    _require_api
+    if _api "$method" "$path" "$body"; then
+        if [[ -n "$API_BODY" ]]; then printf '%s\n' "$API_BODY"; fi
+    else
+        _api_error
+        return 1
+    fi
+}
+
+# ── help ──────────────────────────────────────────────────────────────────────
+
+cmd_usage() {
+    cat <<EOF
+${B}clashctl${R} ${D}v$CLASHCTL_VERSION${R} — Clash Verge Rev / Mihomo control
+
+${B}Core${R}
+  status                     Overview: core, API, mode, TUN, sysproxy, profile, groups
+  start                      Start the core (launches the Clash Verge GUI if needed)
+  stop [--force]             Stop the core (quits the GUI, which owns the core)
+  restart                    Restart the mihomo core in place (POST /restart)
+  reload                     Reload the runtime config from disk (PUT /configs)
+
+${B}Network${R}
+  mode [rule|global|direct]  Show or set the proxy mode
+  tun [on|off|toggle|status] Enable/disable TUN
+  tun stack <system|gvisor|mixed|mips>
+  tun device <name>          Rename the TUN device
+  tun mtu <n>                Change the TUN MTU
+  sysproxy [on|off|toggle|status]
+                             Control the GNOME/GSettings system proxy
+
+${B}Proxies${R}
+  proxies                    List proxy groups and current selections
+  proxy list <group>         List the nodes in a group with last delays
+  proxy use <group> <node>   Select a node (also: use)
+  switch [group] [node]      Interactive group/node selector (fzf or select)
+  delay <group>              Delay-test every node in a group
+  switch-auto [--all] [--dry-run] [--group G]
+                             Delay-test groups and switch each to the fastest
+  test [--json] [--proxy] [URL...]
+                             Test connectivity (default: github + gstatic)
+
+${B}Subscriptions${R}
+  profile list               List subscription profiles (alias: subs)
+  profile use <id|index|name> Switch the active profile
+  profile update [id|all]    Download + install subscription(s) (alias: update)
+  profile add <url> [name]   Add a new subscription
+  profile remove <id>        Remove a subscription
+  update [all]               Shorthand for 'profile update'
+
+${B}Other${R}
+  connections [list|close [filter|--all]]
+  log                        Follow core logs (mihomosh or /logs)
+  traffic                    Live traffic (needs mihomosh)
+  doctor [--fix]             Diagnose and repair configuration (alias: check)
+  api <METHOD> <PATH> [BODY] Raw external-controller request
+  version                    Print version
+  help                       This text
+
+Environment: CLASH_VERGE_DIR, CLASH_CONFIG, CLASH_SECRET, CLASH_API_SOCKET,
+             CLASH_API_PORT, CLASHCTL_PYTHON, CLASH_START_TIMEOUT,
+             CLASH_UPDATE_TIMEOUT, CLASH_SUB_UA, DELAY_URL, DELAY_TIMEOUT,
+             TEST_CONNECT_TIMEOUT, TEST_MAX_TIME, NO_COLOR, CLASHCTL_DEBUG
+EOF
+}
+
+# ── dispatch ──────────────────────────────────────────────────────────────────
+
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+    status)             cmd_status ;;
+    start)              cmd_start ;;
+    stop)               cmd_stop "$@" ;;
+    restart)            cmd_restart ;;
+    reload)             cmd_reload ;;
+    mode)               cmd_mode "${1:-}" ;;
+    tun)                cmd_tun "$@" ;;
+    sysproxy|system-proxy) cmd_sysproxy "$@" ;;
+    proxies|groups)     cmd_proxies ;;
+    proxy)
+        sub="${1:-list}"; shift || true
+        case "$sub" in
+            list|ls)   _proxy_list_group "${1:-}" ;;
+            use)       cmd_use "${1:-}" "${2:-}" ;;
+            delay|test) cmd_delay "${1:-}" ;;
+            *)         die "usage: $PROG proxy [list <group>|use <group> <node>|delay <group>]" ;;
+        esac
+        ;;
+    use)                cmd_use "${1:-}" "${2:-}" ;;
+    switch)             cmd_switch "${1:-}" "${2:-}" ;;
+    switch-auto|auto)   cmd_switch_auto "$@" ;;
+    delay)              cmd_delay "${1:-}" ;;
+    test)               cmd_test "$@" ;;
+    connections|conns)  cmd_connections "$@" ;;
+    log)                cmd_log ;;
+    traffic)            cmd_traffic ;;
+    profile|profiles|subs|subscriptions) cmd_profile "$@" ;;
+    update)             cmd_profile_update "$@" ;;
+    doctor|check)       cmd_doctor "$@" ;;
+    api)                cmd_api "$@" ;;
+    webui)
+        die "the built-in web UI was removed; Clash Verge's own UI is the supported dashboard"
+        ;;
+    version|--version|-V)
+        say "clashctl $CLASHCTL_VERSION"
+        ;;
+    help|-h|--help|"")
+        cmd_usage
+        ;;
+    *)
+        err "unknown command: $cmd"
+        say ""
+        cmd_usage
+        exit 2
+        ;;
 esac

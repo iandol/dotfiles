@@ -86,7 +86,9 @@ trzsz-go = "latest"
 # ------------------------------------------------------------
 
 rust = "latest" # Rust compiler and cargo
-python = "3.12" # version locked for MATLAB compatibility
+# Default to the newest Python; 3.12 remains installed and selectable as
+# `python3.12` because MATLAB's Python interface requires 3.12.
+python = ["latest", "3.12"]
 node = "lts"
 ruby = "latest"
 java = "25"
@@ -148,3 +150,17 @@ conda.channel = "conda-forge"
 
 # Avoid legacy shell-script plugin backends
 disable_backends = ["asdf", "vfox", "ubi"]
+
+# ------------------------------------------------------------
+# Install hooks
+# ------------------------------------------------------------
+
+# Keep PyYAML available in every Python that mise installs. MISE_INSTALLED_TOOLS
+# is a JSON array of the tools just installed; jq is itself a mise tool, so it
+# is on PATH when the hook runs.
+[hooks]
+postinstall = '''
+echo "$MISE_INSTALLED_TOOLS" | jq -r '.[] | select(.name == "python") | .install_path' | while IFS= read -r p; do
+  "$p/bin/python" -m pip install --quiet --upgrade --disable-pip-version-check pyyaml
+done
+'''
