@@ -2,8 +2,10 @@
 #
 # bootstrap.sh - provision a new machine (macOS, Ubuntu, Raspberry Pi OS or WSL).
 #
-# Core toolchain: x-cmd, pixi and Homebrew (macOS/Ubuntu only). Dotfiles are
-# linked with rotz; zsh uses znap (zsh-snap) as its plugin manager.
+# Core toolchain: x-cmd, mise and Homebrew (macOS/Ubuntu only). Dotfiles are
+# linked with rotz; zsh uses znap (zsh-snap) as its plugin manager. Once the
+# dotfiles are linked, `mise install` provisions the tools from
+# ~/.config/mise/config.toml.
 #
 # Usage: bash bootstrap.sh
 
@@ -16,7 +18,7 @@ readonly ZNAP_REPO="https://github.com/marlonrichert/zsh-snap.git"
 readonly ROTZ_REPO="volllly/rotz"
 readonly ROTZ_INSTALLER="https://volllly.github.io/rotz/install.sh"
 readonly XCMD_INSTALLER="https://get.x-cmd.com/x7"
-readonly PIXI_INSTALLER="https://pixi.sh/install.sh"
+readonly MISE_INSTALLER="https://mise.run"
 readonly HOMEBREW_INSTALLER="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
 readonly LINUXBREW_PREFIX="/home/linuxbrew/.linuxbrew"
 readonly DIFF_SO_FANCY_FATPACK="https://raw.githubusercontent.com/so-fancy/diff-so-fancy/master/third_party/build_fatpack/diff-so-fancy"
@@ -93,20 +95,48 @@ install_xcmd() {
 	[[ -x "${xbin}" ]] && ok "x-cmd installed"
 }
 
-ensure_pixi() {
-	if ! have pixi && [[ -x "${HOME}/.pixi/bin/pixi" ]]; then
-		export PATH="${HOME}/.pixi/bin:${PATH}"
+ensure_mise() {
+	local mise_bin="${HOME}/.local/bin/mise"
+	if ! have mise && [[ -x "${mise_bin}" ]]; then
+		export PATH="${HOME}/.local/bin:${PATH}"
 	fi
-	if have pixi; then
-		ok "pixi ready"
+	if have mise; then
+		ok "mise ready ($(command -v mise))"
 		return 0
 	fi
 
-	step "Installing pixi"
-	curl -fsSL "${PIXI_INSTALLER}" | bash || warn "pixi installation failed"
-	if [[ -x "${HOME}/.pixi/bin/pixi" ]]; then
-		export PATH="${HOME}/.pixi/bin:${PATH}"
+	step "Installing mise"
+	if have curl; then
+		curl -fsSL "${MISE_INSTALLER}" | sh || warn "mise installation failed"
+	elif have wget; then
+		wget -qO- "${MISE_INSTALLER}" | sh || warn "mise installation failed"
+	else
+		die "curl or wget is required to install mise"
 	fi
+	if [[ -x "${mise_bin}" ]]; then
+		export PATH="${HOME}/.local/bin:${PATH}"
+		ok "mise installed (${mise_bin})"
+	fi
+}
+
+install_mise_tools() {
+	local config="${HOME}/.config/mise/config.toml"
+	if ! have mise; then
+		warn "mise is unavailable; install the tools later with: mise install"
+		return 0
+	fi
+	if [[ ! -f "${config}" ]]; then
+		warn "No mise config at ${config}; run mise install once the dotfiles are linked"
+		return 0
+	fi
+	# --dry-run-code exits 1 when any configured tool is still missing.
+	if mise install --dry-run-code >/dev/null 2>&1; then
+		ok "mise tools already installed"
+		return 0
+	fi
+
+	step "Installing mise tools from ${config}"
+	mise install || warn "mise reported errors; rerun: mise install"
 }
 
 install_rotz() {
@@ -389,7 +419,7 @@ setup_macos() {
 
 	step "Installing Homebrew formulae"
 	local formulae=(
-		git bat p7zip pixi fzf ruby-build zsh
+		git bat p7zip fzf ruby-build zsh
 		neovim figlet prettyping ansiweather media-info
 		git-delta diff-so-fancy pandoc pandoc-crossref
 		multimarkdown libusb exodriver yt-dlp
@@ -525,8 +555,9 @@ main() {
 	esac
 
 	install_xcmd
-	ensure_pixi
+	ensure_mise
 	setup_dotfiles
+	install_mise_tools
 	setup_zsh
 	setup_rbenv
 	setup_git
