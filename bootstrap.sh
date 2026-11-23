@@ -468,17 +468,25 @@ setup_ubuntu() {
 		libunrar5t64 libdc1394-25 libraw1394-11 \
 		gstreamer1.0-plugins-bad gstreamer1.0-plugins-good gstreamer1.0-plugins-ugly \
 		synaptic zathura zathura-pdf-poppler zathura-ps \
-		rofi i3 xdotool unicode gucharmap feh \
+		xorg rofi i3 xdotool unicode gucharmap feh \
 		network-manager-applet blueman \
 		python3-pip python3-venv \
 		openssh-server wakeonlan etherwake kitty-terminfo flatpak matlab-support
+
+	have vlc || sudo snap install vlc || warn "Could not install snap vlc"
+	have code || sudo snap install --classic code || warn "Could not install snap code"
+
+	if have flatpak; then
+		flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo ||
+			warn "Could not add the flathub remote"
+		flatpak install -y flathub com.obsproject.Studio || warn "Could not install OBS via flatpak"
+	fi
 
 	install_homebrew
 	if have brew; then
 		step "Installing Homebrew packages"
 		local formulae=(
-			gcc git-delta diff-so-fancy bat fzf
-			procs ripgrep prettyping starship httping
+			fzf starship httping
 		)
 		brew_install "${formulae[@]}"
 
@@ -491,15 +499,6 @@ setup_ubuntu() {
 		link_brew_fonts
 	fi
 
-	have vlc || sudo snap install vlc || warn "Could not install snap vlc"
-	have code || sudo snap install --classic code || warn "Could not install snap code"
-
-	if have flatpak; then
-		flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo ||
-			warn "Could not add the flathub remote"
-		flatpak install -y flathub com.obsproject.Studio || warn "Could not install OBS via flatpak"
-	fi
-
 }
 
 setup_rpi() {
@@ -509,7 +508,7 @@ setup_rpi() {
 		build-essential gparted vim curl file zsh git mc wget \
 		gawk mesa-utils exfatprogs libglut-dev \
 		pipewire-pulse pulseaudio-utils openssh-server \
-		i3 rofi nitrogen xdotool \
+		xorg i3 rofi feh xdotool \
 		p7zip-full p7zip-rar figlet jq ansiweather exfat-fuse htop \
 		libunrar5t64 libdc1394-25 libraw1394-11 \
 		snapd synaptic zathura zathura-pdf-poppler zathura-ps flatpak \

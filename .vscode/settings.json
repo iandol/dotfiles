@@ -5,5 +5,6 @@
 			"file:///Users/ian/.dotfiles/completions/pandocomatic.yaml",
 			"file:///Users/ian/.dotfiles/completions/x.yaml"
 		]
-	}
+	},
+	"python-envs.defaultEnvManager": "ms-python.python:system"
 }
