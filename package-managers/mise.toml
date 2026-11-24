@@ -52,7 +52,7 @@ neovim = "latest" # my main terminal text editor
 
 typst = "latest" 
 pandoc = "latest"
-"conda:pandoc-crossref" = "latest"
+"github:lierdakil/pandoc-crossref" = "latest"
 "gem:pandocomatic" = "latest"
 "conda:librsvg" = "latest"
 "conda:img2pdf" = "latest"
@@ -122,6 +122,10 @@ cargo-binstall = "latest"
 [tasks.relink]
 description = "Run rotz link"
 run = "rotz link -f"
+
+[tasks.elv-cache-clean]
+description = "Clean the elvish eval cache"
+run = "rm -rf ~/.cache/elvish/completions"
 
 [tasks.synctoubuntu]
 description = "Install the macOS to Ubuntu folder rsync"
