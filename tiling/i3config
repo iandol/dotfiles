@@ -25,12 +25,16 @@ exec --no-startup-id /usr/bin/feh --bg-fill ~/.dotfiles/terminals/everforest.jpg
 # bluetooth only if blueman is installed
 exec --no-startup-id command -v /usr/bin/blueman-applet && /usr/bin/blueman-applet
 
-# xss-lock grabs a logind suspend inhibit lock and will use i3lock to lock the
-# screen before suspend. Use loginctl lock-session to lock your screen.
-exec --no-startup-id xss-lock --ignore-sleep --ignore-xss -- i3lock --nofork
+# xss-lock listens for X screensaver and logind sleep events. The
+# --transfer-sleep-lock flag lets i3lock hold the logind delay lock until the
+# screen is actually locked, so suspend cannot race past the lock.
+exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock --nofork
 
-# disable monitor sleep and screensaver
-exec --no-startup-id xset -dpms s off
+# Lock after two hours of inactivity: xset expects timeout and cycle in
+# seconds, so 7200 = 2 h. Keep DPMS disabled as before; i3lock blanks the
+# screen when the screensaver fires.
+exec --no-startup-id xset s 7200 7200
+exec --no-startup-id xset -dpms
 
 # NetworkManager is the most popular way to manage wireless networks on Linux,
 # and nm-applet is a desktop environment-independent system tray GUI for it.
