@@ -710,7 +710,7 @@ function update() {
 		[[ -x $(which fwupdmgr) ]] && fwupdmgr get-upgrades
 	fi
 
-	[[ -f $(which pixi) ]] && (printf '\n\n---> Updating \e[92mPIXI\e[m...\n'; pixi self-update; pixi global -v update)
+	[[ -f $(which mise) ]] && (printf '\n\n---> Updating \e[92mMISE\e[m...\n'; mise self-update -y; mise upgrade -y; mise prune -y)
 	[[ -f $(which ya) ]] && (printf '\n\n---> Updating \e[92mYAZI\e[m...\n'; ya pkg upgrade)
 	[[ -d "$HOME/.local/share/znap" ]] && (printf '\n\n---> Updating \e[92mZNAP\e[m...\n'; znap pull)
 	[[ -e "$HOME/.x-cmd.root/bin/x-cmd" ]] &&  (printf '\n\n---> Updating \e[92mX-CMD\e[m...\n'; x-cmd upgrade; x-cmd update; x-cmd env upgrade --all --force)

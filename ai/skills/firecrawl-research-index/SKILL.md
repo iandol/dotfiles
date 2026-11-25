@@ -9,7 +9,7 @@ Find the research papers that answer a research query. Some questions have a sin
 
 ## How to invoke it on this machine
 
-The `firecrawl` CLI is installed (`npm i -g firecrawl-cli`; binary at `~/.pixi/envs/nodejs/bin/firecrawl`) and authenticates with the `FIRECRAWL_API_KEY` in `~/.hermes/.env`.
+The `firecrawl` CLI is installed (`npm i -g firecrawl-cli`; it lives in the mise-managed node's global prefix — resolve it with `command -v firecrawl`, never a hardcoded path) and authenticates with the `FIRECRAWL_API_KEY` in `~/.hermes/.env`.
 
 **Call it through `scripts/fc.sh`, not bare `firecrawl`.** The CLI does not read `~/.hermes/.env`, and keyless mode is *refused* on this machine because the network egresses through a VPN/proxy ("your IP address looks like a VPN or proxy"). Without the key loaded, every call fails. `fc.sh` sources the key only when `FIRECRAWL_API_KEY` is unset, so it is safe inside a shell that already exported it.
 

@@ -28,7 +28,8 @@ delta = "latest" # git diff viewer
 carapace = "latest" # universal completion engine
 lazygit = "latest" # git TUI
 zoxide = "latest" # way better cd
-yazi = "latest" # amazing file manager TUI
+# yazi is installed as a NIGHTLY to ~/bin by dotfiles/bin/egetAll.sh — do not add
+# it to mise: the mise shims sit earlier in PATH and would shadow the nightly.
 bat = "latest" # better cat
 btop = { version = "latest", os = ["linux"] } # process monitor TUI
 "conda:btop" = { version = "latest", os = ["macos"] } # process monitor TUI

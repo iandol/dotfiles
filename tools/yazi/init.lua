@@ -27,13 +27,8 @@ function Linemode:size_and_mtime()
 	return string.format("%s %s", size and ya.readable_size(size) or "-", time)
 end
 
-vf.sftp = {
-  nas = {
-    host = "10.10.47.188",
-    user = "Ian",
-    port = 2222,
-    password = os.getenv("NAS_PWD"),
-  },
-}
+-- Synology NAS: everything (host/user/port/key_file) lives in vfs.toml as
+-- `[sftp.nas]` and authenticates with ~/.ssh/iansync. No password, no secret,
+-- nothing to inject at runtime — `sftp://nas` just works.
 
 

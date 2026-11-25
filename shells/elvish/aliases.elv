@@ -82,6 +82,17 @@ edit:add-var y~ {|@argv|
 	os:remove $tmp[name]
 	if (and (not-eq $cwd '') (not-eq $cwd $pwd)) { cd $cwd }
 }
+# Nothing here runs at startup: `security` prints item attributes unless told to
+# be quiet, and a Keychain ACL dialog can block every new shell.
+#   SFTP -> ~/.ssh/iansync (key auth, configured in ~/.config/yazi/vfs.toml)
+#   SMB  -> `nas-smb` fetches the password on demand and opens the rclone VFS.
+#   One-time setup:  security add-generic-password -a Ian -s nas-smb -w
+edit:add-var nas-smb~ { |@args|
+	set-env RCLONE_SMB_USER Ian
+	var pass = (security find-generic-password -s nas-smb -w)
+	set-env RCLONE_SMB_PASS (rclone obscure $pass)
+	yazi rclone://nas-smb $@args
+}
 
 #==================================================== - AEROSPACE
 edit:add-var as~ { aerospace list-windows --all | fzf --height 20 --bind 'enter:execute($SHELL -c "aerospace focus --window-id {1}")+abort' }
@@ -612,7 +623,7 @@ fn update {
 	try { curl -sS https://raw.githubusercontent.com/cagelab/cogmoteGO/main/install.sh | sh } catch { }
 
 	# update other tools
-	cmds:if-external mise { header2 "Update mise"; mise self-update -y; mise upgrade -y }	
+	cmds:if-external mise { header2 "Update mise"; mise self-update -y; mise upgrade -y; mise prune -y }	
 	cmds:if-external nvim { header2 "Update NVIM plugins…"; nvim --headless "+Lazy! sync" +qa }
 	cmds:if-external ya { header2 "Update Yazi"; ya pkg upgrade --discard }
  

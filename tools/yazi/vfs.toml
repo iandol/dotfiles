@@ -28,8 +28,25 @@ user     = "cagelab"
 port     = 22
 key_file = "~/.ssh/cagelab"
 
-[sftp.nasx]
+# Synology splits the two services: SFTP (File Services > FTP > SFTP) listens on
+# 2222 and authenticates with ~/.ssh/iansync; the shell service (Terminal & SNMP)
+# is on 22222 and is only used by nas-key-setup.
+[sftp.nas]
 host     = "10.10.47.188"
 user     = "Ian"
 port     = 2222
+key_file = "~/.ssh/iansync"
+
+# Synology over SMB via the rclone.yazi plugin: yazi rclone://nas-smb
+# No password here: rclone reads RCLONE_SMB_USER / RCLONE_SMB_PASS from the
+# environment (see ~/.dotfiles/shells/elvish/rc.elv). Note rclone requires the
+# password to be *obscured*: RCLONE_SMB_PASS=(rclone obscure <pw>)
+# `root` limits the whole VFS to one share, e.g. root = "/homes/Ian".
+[rclone.nas-smb]
+kind         = "scope"
+run          = "rclone"
+root         = "/"
+backend.type = "smb"
+backend.host = "10.10.47.188"
+backend.user = "Ian"
 
