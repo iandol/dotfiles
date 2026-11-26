@@ -5,7 +5,7 @@
 [dotfiles]
 # Raspberry Pi gets its own prompt config (no Nerd Font terminal profile).
 # `starshiprpi.toml` lives in tools/ and overrides the shared starship.toml.
-"~/.config/starship.toml" = "tools/starshiprpi.toml"
+"~/.config/starship.toml" = "~/.dotfiles/tools/starshiprpi.toml"
 
 [bootstrap.packages]
 # --- apt: Pi-specific -------------------------------------------------------

@@ -20,6 +20,10 @@ set -o nounset -o pipefail
 
 readonly DOTFILES_REPO="https://codeberg.org/iandol/dotfiles.git"
 readonly DOTFILES_DIR="${HOME}/.dotfiles"
+# The mise config lives in bootstrap/, not at the repo root: it is a project
+# config of its own, so every mise command that reads it needs -C
+# ~/.dotfiles/bootstrap.
+readonly BOOTSTRAP_DIR="${DOTFILES_DIR}/bootstrap"
 readonly MISE_INSTALLER="https://mise.run"
 readonly HOMEBREW_INSTALLER="https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
 readonly LINUXBREW_PREFIX="/home/linuxbrew/.linuxbrew"
@@ -192,9 +196,9 @@ setup_dotfiles() {
 		run git clone "${DOTFILES_REPO}" "${DOTFILES_DIR}" || die "Could not clone ${DOTFILES_REPO}"
 	fi
 
-	step "Trusting mise config in ${DOTFILES_DIR}"
+	step "Trusting mise config in ${BOOTSTRAP_DIR}"
 	local file
-	for file in "${DOTFILES_DIR}"/mise*.toml "${DOTFILES_DIR}/.miserc.toml"; do
+	for file in "${BOOTSTRAP_DIR}"/mise*.toml "${BOOTSTRAP_DIR}/.miserc.toml"; do
 		[[ -f "${file}" ]] || continue
 		# Trusting only records the path; it must happen even for --dry-run,
 		# otherwise mise silently ignores an untrusted config and previews
@@ -236,7 +240,7 @@ main() {
 	((DRY_RUN)) && args=(bootstrap --dry-run)
 
 	step "mise bootstrap (MISE_ENV=${MISE_ENV:-none})"
-	mise -C "${DOTFILES_DIR}" "${args[@]}" || die "mise bootstrap reported errors; rerun: cd ${DOTFILES_DIR} && MISE_ENV=${MISE_ENV} mise bootstrap"
+	mise -C "${BOOTSTRAP_DIR}" "${args[@]}" || die "mise bootstrap reported errors; rerun: cd ${BOOTSTRAP_DIR} && MISE_ENV=${MISE_ENV} mise bootstrap"
 
 	printf '\n--->>> Done. Restart your terminal (or log out) to pick up the new shell and tools.\n'
 }

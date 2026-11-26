@@ -11,27 +11,27 @@
 [dotfiles]
 
 # --- bin --------------------------------------------------------------------
-"~/bin/matlab_hang_capture.sh" = "bin/matlab_hang_capture.sh"
-"~/bin/matlab_hang_toolinstall.sh" = "bin/matlab_hang_toolinstall.sh"
-"~/bin/installV2RAYA.sh" = "bin/installV2RAYA.sh"
-"~/bin/snapcache.sh" = "bin/snapcache.sh"
-"~/.config/LibreOffice/4/user/Scripts/python/FitImagesToPageWidth.py" = "bin/FitImagesToPageWidth.py"
+"~/bin/matlab_hang_capture.sh" = "~/.dotfiles/bin/matlab_hang_capture.sh"
+"~/bin/matlab_hang_toolinstall.sh" = "~/.dotfiles/bin/matlab_hang_toolinstall.sh"
+"~/bin/installV2RAYA.sh" = "~/.dotfiles/bin/installV2RAYA.sh"
+"~/bin/snapcache.sh" = "~/.dotfiles/bin/snapcache.sh"
+"~/.config/LibreOffice/4/user/Scripts/python/FitImagesToPageWidth.py" = "~/.dotfiles/bin/FitImagesToPageWidth.py"
 
 # --- window managers --------------------------------------------------------
-"~/.config/i3/config" = "tiling/i3config"
-"~/.config/i3status/config" = "tiling/i3status"
-"~/.config/polybar/config.ini" = "tiling/polybar.ini"
-"~/.config/polybar/launch.sh" = "tiling/polybar.sh"
-"~/.config/sway/config" = "tiling/swayconfig"
+"~/.config/i3/config" = "~/.dotfiles/tiling/i3config"
+"~/.config/i3status/config" = "~/.dotfiles/tiling/i3status"
+"~/.config/polybar/config.ini" = "~/.dotfiles/tiling/polybar.ini"
+"~/.config/polybar/launch.sh" = "~/.dotfiles/tiling/polybar.sh"
+"~/.config/sway/config" = "~/.dotfiles/tiling/swayconfig"
 
 # --- Xresources -------------------------------------------------------------
 # 100 dpi default; HiDPI hosts (cog5, cog-WS1, cog6) select the `hidpi`
 # environment in ~/.config/mise/miserc.local.toml, which replaces this entry
 # with tiling/Xresources150 (see mise.hidpi.toml).
-"~/.Xresources" = "tiling/Xresources100"
+"~/.Xresources" = "~/.dotfiles/tiling/Xresources100"
 
 # --- clash-verge ------------------------------------------------------------
-"~/.local/share/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "tools/clash.yaml"
+"~/.local/share/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "~/.dotfiles/tools/clash.yaml"
 
 # -----------------------------------------------------------------------------
 # apt packages shared by Ubuntu and Raspberry Pi OS — replaces apt_install()

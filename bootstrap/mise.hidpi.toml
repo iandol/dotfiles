@@ -5,4 +5,4 @@
 # the 100 dpi ~/.Xresources declared in mise.linux.toml.
 
 [dotfiles]
-"~/.Xresources" = "tiling/Xresources150"
+"~/.Xresources" = "~/.dotfiles/tiling/Xresources150"

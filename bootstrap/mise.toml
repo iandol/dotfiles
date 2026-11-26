@@ -1,0 +1,160 @@
+# =============================================================================
+# mise bootstrap — declarative machine setup
+# =============================================================================
+# This file replaces the package/dotfile provisioning that used to live in
+# bootstrap.sh (kept for reference as archived/bootstrap-rotz.sh).
+#
+#   ./bootstrap.sh            seed mise + clone this repo, then run bootstrap
+#   mise -C ~/.dotfiles/bootstrap bootstrap          apply by hand
+#   mise -C ~/.dotfiles/bootstrap bootstrap -n       preview
+#   mise -C ~/.dotfiles/bootstrap bootstrap status   show drift
+#
+# Layout (everything lives in this directory so the repo root stays tidy;
+# mise only reads a project config from the directory it runs in)
+#   mise.toml           shared by every machine (this file)
+#   mise.linux.toml     Linux dotfiles + apt packages   (auto_env)
+#   mise.macos.toml     macOS dotfiles, brew taps/casks (auto_env)
+#   mise.ubuntu.toml    Ubuntu-only packages            (MISE_ENV=ubuntu)
+#   mise.rpi.toml       Raspberry Pi OS packages        (MISE_ENV=rpi)
+#   mise.wsl.toml       WSL-only packages               (MISE_ENV=wsl)
+#   mise.hidpi.toml     ~/.Xresources at 150 dpi        (MISE_ENV=hidpi)
+#   mise.elvish.toml    elvish-only host, no zsh/bash   (MISE_ENV=elvish)
+#   post.sh             steps mise cannot declare yet (git config, plugins)
+#
+# Machine-local choices go in ~/.config/mise/miserc.local.toml (never tracked),
+# e.g. `env = ["hidpi"]` on cog5/cog-WS1/cog6 or `env = ["elvish"]` on
+# cagelab-dev. Platform files load automatically because .miserc.toml sets
+# auto_env = true.
+
+# -----------------------------------------------------------------------------
+# Dotfiles — replaces rotz's global (all-OS) link sections
+# -----------------------------------------------------------------------------
+# Entry = "target" = "source". Sources are absolute (~/.dotfiles/...) because a
+# relative source resolves against this file's directory (bootstrap/), not the
+# repo root; ~ is expanded, so the links are identical to rotz's.
+# mode defaults to symlink.
+
+[dotfiles]
+
+# --- ai: skills shared between Hermes and the agents directory --------------
+"~/.agents/skills/matlab-performance-optimizer" = "~/.dotfiles/ai/skills/matlab-performance-optimizer"
+"~/.hermes/skills/matlab-performance-optimizer" = "~/.dotfiles/ai/skills/matlab-performance-optimizer"
+"~/.agents/skills/cagelab-task-development" = "~/.dotfiles/ai/skills/cagelab-task-development"
+"~/.hermes/skills/cagelab-task-development" = "~/.dotfiles/ai/skills/cagelab-task-development"
+"~/.agents/skills/matlab-class-based-tests" = "~/.dotfiles/ai/skills/matlab-class-based-tests"
+"~/.hermes/skills/matlab-class-based-tests" = "~/.dotfiles/ai/skills/matlab-class-based-tests"
+"~/.agents/skills/alyx-api" = "~/.dotfiles/ai/skills/alyx-api"
+"~/.hermes/skills/alyx-api" = "~/.dotfiles/ai/skills/alyx-api"
+"~/.agents/skills/firecrawl-research-index" = "~/.dotfiles/ai/skills/firecrawl-research-index"
+"~/.hermes/skills/firecrawl-research-index" = "~/.dotfiles/ai/skills/firecrawl-research-index"
+"~/.agents/skills/adhd" = "~/.dotfiles/ai/skills/adhd"
+"~/.config/opencode/agents/simple.md" = "~/.dotfiles/ai/agents/simple.md"
+"~/.config/opencode/agents/scipaper.md" = "~/.dotfiles/ai/agents/scipaper.md"
+
+# --- bin: user scripts ------------------------------------------------------
+"~/bin/makeJSON.sh" = "~/.dotfiles/bin/makeJSON.sh"
+"~/bin/checkZT" = "~/.dotfiles/bin/checkZT"
+"~/bin/egetAll" = "~/.dotfiles/bin/egetAll.sh"
+"~/bin/makeTools" = "~/.dotfiles/bin/makeTools.sh"
+"~/bin/zoteroSearch" = "~/.dotfiles/bin/zoteroSearch.sh"
+"~/bin/fport" = "~/.dotfiles/bin/fport.sh"
+"~/bin/clashctl" = "~/.dotfiles/bin/clashctl.sh"
+"~/bin/inkscapeLink" = "~/.dotfiles/bin/inkscapeLink.sh"
+"~/bin/dotfilesSync" = "~/.dotfiles/bin/dotfilesSync.elv"
+
+# --- carapace completions ---------------------------------------------------
+"~/.config/carapace/specs/pandocomatic.yaml" = "~/.dotfiles/completions/pandocomatic.yaml"
+"~/.config/carapace/specs/scrivomatic.yaml" = "~/.dotfiles/completions/scrivomatic.yaml"
+"~/.config/carapace/bridges.yaml" = "~/.dotfiles/completions/bridges.yaml"
+
+# --- editors ----------------------------------------------------------------
+"~/.config/nvim/init.lua" = "~/.dotfiles/editors/nvim/init.lua"
+"~/.config/nvim/lua" = "~/.dotfiles/editors/nvim/lua"
+"~/.config/nvim/lsp" = "~/.dotfiles/editors/nvim/lsp"
+"~/.vimrc" = "~/.dotfiles/editors/vim/vimrc"
+"~/.vim" = "~/.dotfiles/editors/vim/.vim"
+"~/.zbstudio/user.lua" = "~/.dotfiles/editors/zerobrane/user.lua"
+
+# --- package managers -------------------------------------------------------
+# Deploying ~/.config/mise/config.toml is applied first and re-read, so the
+# tools it declares are available to the `tools` step of the same run.
+"~/.config/default-gems" = "~/.dotfiles/package-managers/default-gems"
+"~/.config/mise/config.toml" = "~/.dotfiles/package-managers/mise.toml"
+"~/.pixi/manifests/pixi-global.toml" = "~/.dotfiles/package-managers/pixi-global.toml"
+"~/.eget.toml" = "~/.dotfiles/package-managers/eget.toml"
+
+# --- shells -----------------------------------------------------------------
+# cagelab-dev runs elvish only: select the `elvish` environment there, which
+# disables the zsh/bash entries (see mise.elvish.toml).
+"~/.config/elvish/rc.elv" = "~/.dotfiles/shells/elvish/rc.elv"
+"~/.config/elvish/lib/aliases.elv" = "~/.dotfiles/shells/elvish/aliases.elv"
+"~/.zshrc" = "~/.dotfiles/shells/zsh/zshrc"
+"~/.zprofile" = "~/.dotfiles/shells/zsh/zprofile"
+"~/.zshenv" = "~/.dotfiles/shells/zsh/zshenv"
+"~/.bashrc" = "~/.dotfiles/shells/bash/bashrc"
+"~/.bash_profile" = "~/.dotfiles/shells/bash/bash_profile"
+"~/.config/aliases" = "~/.dotfiles/shells/aliases"
+
+# --- terminals --------------------------------------------------------------
+"~/.config/kitty/kitty.conf" = "~/.dotfiles/terminals/kitty/kitty.conf"
+"~/.config/kitty/kittymacos.conf" = "~/.dotfiles/terminals/kitty/kittymacos.conf"
+"~/.config/kitty/kittylinux.conf" = "~/.dotfiles/terminals/kitty/kittylinux.conf"
+"~/.config/kitty/kitty-keymap.py" = "~/.dotfiles/terminals/kitty/kitty-keymap.py"
+"~/.config/kitty/kitty.map" = "~/.dotfiles/terminals/kitty/kitty.map"
+"~/.config/kitty/quick-access-terminal.conf" = "~/.dotfiles/terminals/kitty/quick-access-terminal.conf"
+"~/.config/kitty/colors.png" = "~/.dotfiles/terminals/colors.png"
+"~/.config/kitty/colors-dark.png" = "~/.dotfiles/terminals/colors-dark.png"
+"~/.config/alacritty.yml" = "~/.dotfiles/terminals/alacritty.yml"
+"~/.config/ghostty/config" = "~/.dotfiles/terminals/ghostty-config"
+
+# --- tools and TUIs ---------------------------------------------------------
+"~/.ssh/config" = "~/.dotfiles/tools/sshconfig"
+"~/.config/.rsync-excludes" = "~/.dotfiles/tools/rsync-excludes"
+"~/.ansiweatherrc" = "~/.dotfiles/tools/ansiweatherrc"
+"~/.rubocop.yml" = "~/.dotfiles/tools/rubocop.yml"
+"~/.config/starship.toml" = "~/.dotfiles/tools/starship.toml"
+"~/.config/tmux/tmux.conf" = "~/.dotfiles/tools/tmux.conf"
+"~/.config/herdr/config.toml" = "~/.dotfiles/tools/herdr.toml"
+"~/.config/yazi/yazi.toml" = "~/.dotfiles/tools/yazi/yazi.toml"
+"~/.config/yazi/keymap.toml" = "~/.dotfiles/tools/yazi/keymap.toml"
+"~/.config/yazi/theme.toml" = "~/.dotfiles/tools/yazi/theme.toml"
+"~/.config/yazi/package.toml" = "~/.dotfiles/tools/yazi/package.toml"
+"~/.config/yazi/init.lua" = "~/.dotfiles/tools/yazi/init.lua"
+"~/.config/yazi/vfs.toml" = "~/.dotfiles/tools/yazi/vfs.toml"
+"~/.config/mpv/mpv.conf" = "~/.dotfiles/tools/mpv/mpv.conf"
+"~/.config/mpv/input.conf" = "~/.dotfiles/tools/mpv/input.conf"
+
+# -----------------------------------------------------------------------------
+# Directories created before the dotfiles step
+# -----------------------------------------------------------------------------
+
+[bootstrap.directories]
+# ssh refuses to use a ~/.ssh that is group/world readable.
+"~/.ssh" = { mode = "0700" }
+
+# -----------------------------------------------------------------------------
+# Login shell — replaces setup_zsh()'s /etc/shells + chsh block
+# -----------------------------------------------------------------------------
+# A bare name is resolved after packages are installed (Homebrew zsh on macOS,
+# /usr/bin/zsh on Linux), added to /etc/shells, then set with chsh.
+
+[bootstrap.user]
+login_shell = "zsh"
+
+# -----------------------------------------------------------------------------
+# Shell activation
+# -----------------------------------------------------------------------------
+# ~/.zshrc and ~/.zprofile are deployed by the dotfiles step above and already
+# contain `eval "$(mise activate zsh)"`, so mise skips its own block for a file
+# a dotfiles entry already deploys. Listed for completeness; harmless.
+
+[bootstrap.mise_shell_activate]
+zsh = true
+
+# -----------------------------------------------------------------------------
+# Everything imperative — runs last, must be idempotent
+# -----------------------------------------------------------------------------
+
+[tasks.bootstrap]
+description = "Machine setup that mise cannot declare yet"
+run = "bash {{ config_root }}/post.sh"

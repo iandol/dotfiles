@@ -6,4 +6,4 @@
 # [dotfiles] but not the POSIX bootstrap parts.
 
 [dotfiles]
-'~\Documents\PowerShell\Microsoft.PowerShell_profile.ps1' = 'shells/powershell/Microsoft.PowerShell_profile.ps1'
+'~\Documents\PowerShell\Microsoft.PowerShell_profile.ps1' = '~/.dotfiles/shells/powershell/Microsoft.PowerShell_profile.ps1'

@@ -10,7 +10,7 @@ git clone https://codeberg.org/iandol/dotfiles.git ~/.dotfiles && ~/.dotfiles/bo
 
 `bootstrap.sh` only seeds mise and Homebrew, then `mise bootstrap` installs the
 system packages, links the dotfiles, sets the login shell and installs the tools
-declared in `mise*.toml`. See [docs/mise-bootstrap.md](docs/mise-bootstrap.md)
+declared in `bootstrap/mise*.toml`. See [docs/mise-bootstrap.md](docs/mise-bootstrap.md)
 for what moved where. The previous [`rotz`](https://github.com/volllly/rotz)
 setup (`dot.yaml` files) is untouched and still usable through
 [archived/bootstrap-rotz.sh](archived/bootstrap-rotz.sh); [makeLinks.sh](./archived/makeLinks.sh) was my older manual solution.

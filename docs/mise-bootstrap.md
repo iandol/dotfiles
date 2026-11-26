@@ -7,7 +7,7 @@ now declare almost all of it, so the script is a thin seed (~200 lines) around
 one command:
 
 ```bash
-mise -C ~/.dotfiles bootstrap
+mise -C ~/.dotfiles/bootstrap bootstrap
 ```
 
 Everything mise applies is idempotent and inspectable:
@@ -17,9 +17,9 @@ Everything mise applies is idempotent and inspectable:
 | `./bootstrap.sh` | seed mise + Homebrew, clone/update the repo, then `mise bootstrap` |
 | `./bootstrap.sh -n` | the same without changing anything |
 | `./bootstrap.sh --gui` | macOS: also install the GUI casks (`ENV=gui`) |
-| `mise -C ~/.dotfiles bootstrap status` | drift for every part |
-| `mise -C ~/.dotfiles bootstrap --only packages` | one part only |
-| `mise -C ~/.dotfiles dot apply` | dotfile links only |
+| `mise -C ~/.dotfiles/bootstrap bootstrap status` | drift for every part |
+| `mise -C ~/.dotfiles/bootstrap bootstrap --only packages` | one part only |
+| `mise -C ~/.dotfiles/bootstrap dot apply` | dotfile links only |
 
 ## What moved to mise
 
@@ -61,20 +61,47 @@ Everything mise applies is idempotent and inspectable:
 
 ## File map
 
+Everything mise reads lives in `bootstrap/`, so the repository root stays tidy:
+
 | File | Purpose |
 | --- | --- |
-| `bootstrap.sh` | seed: platform detect, Xcode CLT / apt prerequisites, mise, Homebrew, repo clone, `mise trust`, `mise bootstrap` |
-| `mise.toml` | shared dotfiles, `~/.ssh` directory, login shell, shell activation, `[tasks.bootstrap]` |
-| `mise.linux.toml` | Linux dotfiles + apt packages common to Ubuntu and RPi (auto-loaded) |
-| `mise.macos.toml` | macOS dotfiles, formulae, fonts, GUI casks (auto-loaded) |
-| `mise.ubuntu.toml` | Ubuntu-only apt/snap/brew entries (`MISE_ENV=ubuntu`) |
-| `mise.rpi.toml` | Raspberry Pi OS entries (`MISE_ENV=rpi`) |
-| `mise.wsl.toml` | WSL entries (`MISE_ENV=wsl`) |
-| `mise.hidpi.toml` | `~/.Xresources` at 150 dpi (`MISE_ENV=hidpi`) |
-| `mise.elvish.toml` | elvish-only host, no zsh/bash links (`MISE_ENV=elvish`) |
-| `mise.windows.toml` | PowerShell profile (`bootstrap.ps1` still drives Windows) |
-| `.miserc.toml` | `auto_env = true`, so the platform files load without a flag |
+| `bootstrap.sh` (root) | seed: platform detect, Xcode CLT / apt prerequisites, mise, Homebrew, repo clone, `mise trust`, `mise bootstrap` |
+| `bootstrap/mise.toml` | shared dotfiles, `~/.ssh` directory, login shell, shell activation, `[tasks.bootstrap]` |
+| `bootstrap/mise.linux.toml` | Linux dotfiles + apt packages common to Ubuntu and RPi (auto-loaded) |
+| `bootstrap/mise.macos.toml` | macOS dotfiles, formulae, fonts, GUI casks (auto-loaded) |
+| `bootstrap/mise.ubuntu.toml` | Ubuntu-only apt/snap/brew entries (`MISE_ENV=ubuntu`) |
+| `bootstrap/mise.rpi.toml` | Raspberry Pi OS entries (`MISE_ENV=rpi`) |
+| `bootstrap/mise.wsl.toml` | WSL entries (`MISE_ENV=wsl`) |
+| `bootstrap/mise.hidpi.toml` | `~/.Xresources` at 150 dpi (`MISE_ENV=hidpi`) |
+| `bootstrap/mise.elvish.toml` | elvish-only host, no zsh/bash links (`MISE_ENV=elvish`) |
+| `bootstrap/mise.windows.toml` | PowerShell profile (`bootstrap.ps1` still drives Windows) |
+| `bootstrap/.miserc.toml` | `auto_env = true`, so the platform files load without a flag |
 | `bootstrap/post.sh` | the imperative remainder, run by `[tasks.bootstrap]` |
+
+### Why everything lives in `bootstrap/`
+
+mise discovers a project config by walking down from the filesystem root to the
+current directory — it never looks in subdirectories — so the config has to be
+the *current directory* when mise runs, not a child of the repo root. There is
+no `include` directive to pull a root file in:
+
+```bash
+mise -C ~/.dotfiles/bootstrap bootstrap      # reads bootstrap/mise*.toml
+```
+
+Consequences of the move:
+
+- `config_root` is now `~/.dotfiles/bootstrap`, so `[tasks.bootstrap]` runs
+  `{{ config_root }}/post.sh` (the script is a sibling).
+- Relative dotfile sources resolve against the config file's directory, so they
+  would have become `bootstrap/shells/...`. Every source is therefore written
+  as `~/.dotfiles/...`, which mise expands: the symlink targets are byte-for-byte
+  what rotz created, and `mise dot status` reads the same.
+- `.miserc.toml` moved with the configs, because `auto_env` and the environment
+  files it enables are resolved from the directory mise runs in.
+
+Running mise from `~/.dotfiles` itself now finds no project config; use `-C` as
+above (or `./bootstrap.sh`).
 
 `.miserc.toml` must sit next to the config (not inside it) because `auto_env`
 decides which config files mise discovers.
@@ -102,7 +129,7 @@ The dotfile entries were generated from the rotz `dot.yaml` files with the same
 targets and sources, so rotz's existing symlinks already satisfy them:
 
 ```bash
-mise -C ~/.dotfiles dot status     # 80 entries up to date
+mise -C ~/.dotfiles/bootstrap dot status     # 80 entries up to date
 ```
 
 Nothing has to be unlinked. `mise dot apply` replaces a conflicting regular file

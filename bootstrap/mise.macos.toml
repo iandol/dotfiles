@@ -12,29 +12,29 @@
 [dotfiles]
 
 # --- bin --------------------------------------------------------------------
-"~/Library/Application Support/LibreOffice/4/user/Scripts/python/FitImagesToPageWidth.py" = "bin/FitImagesToPageWidth.py"
-"~/Library/Application Support/org.inkscape.Inkscape/config/inkscape/extensions/remove_text_length.py" = "bin/remove_text_length.py"
-"~/Library/Application Support/org.inkscape.Inkscape/config/inkscape/extensions/remove_text_length.inx" = "bin/remove_text_length.inx"
-"~/bin/runSync.applescript" = "bin/runSync.applescript"
-"~/bin/airdrop" = "bin/airdrop"
+"~/Library/Application Support/LibreOffice/4/user/Scripts/python/FitImagesToPageWidth.py" = "~/.dotfiles/bin/FitImagesToPageWidth.py"
+"~/Library/Application Support/org.inkscape.Inkscape/config/inkscape/extensions/remove_text_length.py" = "~/.dotfiles/bin/remove_text_length.py"
+"~/Library/Application Support/org.inkscape.Inkscape/config/inkscape/extensions/remove_text_length.inx" = "~/.dotfiles/bin/remove_text_length.inx"
+"~/bin/runSync.applescript" = "~/.dotfiles/bin/runSync.applescript"
+"~/bin/airdrop" = "~/.dotfiles/bin/airdrop"
 
 # --- LaunchAgents (plists only; launchctl is left to the user) --------------
-"~/Library/LaunchAgents/dotfilesSync.plist" = "daemons/dotfilesSync.plist"
-"~/Library/LaunchAgents/processPandocJSON.plist" = "daemons/processPandocJSON.plist"
-"~/Library/LaunchAgents/syncBookends.plist" = "daemons/syncBookends.plist"
-"~/Library/LaunchAgents/setenv_XDG_CONFIG_HOME.plist" = "daemons/setenv_XDG_CONFIG_HOME.plist"
-"~/Library/LaunchAgents/local.bookends-mcp.plist" = "daemons/local.bookends-mcp.plist"
+"~/Library/LaunchAgents/dotfilesSync.plist" = "~/.dotfiles/daemons/dotfilesSync.plist"
+"~/Library/LaunchAgents/processPandocJSON.plist" = "~/.dotfiles/daemons/processPandocJSON.plist"
+"~/Library/LaunchAgents/syncBookends.plist" = "~/.dotfiles/daemons/syncBookends.plist"
+"~/Library/LaunchAgents/setenv_XDG_CONFIG_HOME.plist" = "~/.dotfiles/daemons/setenv_XDG_CONFIG_HOME.plist"
+"~/Library/LaunchAgents/local.bookends-mcp.plist" = "~/.dotfiles/daemons/local.bookends-mcp.plist"
 
 # --- window managers / bar --------------------------------------------------
-"~/.config/aerospace/aerospace.toml" = "tiling/aerospace.toml"
-"~/.config/aerospace/scratchpad.sh" = "tiling/scratchpad.sh"
-"~/.config/rift/config.toml" = "tiling/rift.toml"
-"~/.config/paneru/paneru.toml" = "tiling/paneru.toml"
-"~/.config/sketchybar/sketchybarrc" = "tiling/sketchybarrc"
-"~/.config/sketchybar/plugins" = "tiling/sbplugins"
+"~/.config/aerospace/aerospace.toml" = "~/.dotfiles/tiling/aerospace.toml"
+"~/.config/aerospace/scratchpad.sh" = "~/.dotfiles/tiling/scratchpad.sh"
+"~/.config/rift/config.toml" = "~/.dotfiles/tiling/rift.toml"
+"~/.config/paneru/paneru.toml" = "~/.dotfiles/tiling/paneru.toml"
+"~/.config/sketchybar/sketchybarrc" = "~/.dotfiles/tiling/sketchybarrc"
+"~/.config/sketchybar/plugins" = "~/.dotfiles/tiling/sbplugins"
 
 # --- clash-verge ------------------------------------------------------------
-"~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "tools/clash.yaml"
+"~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "~/.dotfiles/tools/clash.yaml"
 
 # -----------------------------------------------------------------------------
 # Homebrew
