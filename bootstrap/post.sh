@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+#
+# bootstrap/post.sh — the part of machine setup that mise cannot declare yet.
+#
+# Run by `[tasks.bootstrap]` at the end of `mise bootstrap` (and therefore by
+# ./bootstrap.sh). Every step is idempotent: the bootstrap task runs on every
+# invocation, whether or not anything changed.
+#
+# Declared in mise*.toml instead:
+#   packages, dotfile links, login shell, shell activation, directories
+#
+# Kept here:
+#   git configuration, zsh plugin manager, rbenv default gems, x-cmd,
+#   diff-so-fancy fatpack, Flatpak remote + apps, macOS Finder flag
+
+set -uo pipefail
+
+DOTFILES="${HOME}/.dotfiles"
+ZNAP_DIR="${HOME}/.local/share/znap"
+ZNAP_REPO="https://github.com/marlonrichert/zsh-snap.git"
+XCMD_INSTALLER="https://get.x-cmd.com/x7"
+DIFF_SO_FANCY_FATPACK="https://raw.githubusercontent.com/so-fancy/diff-so-fancy/master/third_party/build_fatpack/diff-so-fancy"
+
+if [[ -t 1 && -n "${TERM:-}" ]]; then
+	C_RESET=$'\e[0m' C_CYAN=$'\e[36m' C_GREEN=$'\e[32m' C_YELLOW=$'\e[33m'
+else
+	C_RESET="" C_CYAN="" C_GREEN="" C_YELLOW=""
+fi
+step() { printf '\n%s==> %s%s\n' "${C_CYAN}" "$*" "${C_RESET}"; }
+ok() { printf '%s%s%s\n' "${C_GREEN}" "$*" "${C_RESET}"; }
+warn() { printf '%s%s%s\n' "${C_YELLOW}" "$*" "${C_RESET}" >&2; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+detect_platform() {
+	case "$(uname -s)" in
+	Darwin) PLATFORM="macos" ;;
+	Linux)
+		if grep -qi microsoft /proc/version 2>/dev/null; then
+			PLATFORM="wsl"
+		elif grep -qi raspberry /proc/device-tree/model 2>/dev/null; then
+			PLATFORM="rpi"
+		else
+			PLATFORM="ubuntu"
+		fi
+		;;
+	*) PLATFORM="unknown" ;;
+	esac
+}
+
+# ---------------------------------------------------------------------------
+# git — replaces setup_git()
+# ---------------------------------------------------------------------------
+setup_git() {
+	have git || { warn "git is not installed; skipping git configuration"; return 0; }
+	step "Configuring git defaults"
+
+	# Only fill in the identity when it is missing: bootstrap must not clobber
+	# a real per-machine name/email on every run.
+	[[ -n "$(git config --global --get user.name 2>/dev/null)" ]] ||
+		git config --global user.name "iandol"
+	[[ -n "$(git config --global --get user.email 2>/dev/null)" ]] ||
+		git config --global user.email "iandol@machine"
+
+	have nvim && git config --global core.editor "nvim"
+	git config --global init.defaultBranch main
+	git config --global core.autocrlf input
+	git config --global core.eol lf
+	git config --global pull.ff only
+	git config --global alias.last 'log -1 HEAD'
+	git config --global alias.unstage 'reset HEAD --'
+	git config --global alias.history 'log -p --'
+	git config --global alias.st 'status'
+	git config --global alias.br 'branch'
+	git config --global alias.bl 'branch -v -a'
+	git config --global alias.co 'checkout'
+	git config --global alias.dt 'difftool'
+	git config --global alias.dta 'difftool -d'
+	git config --global alias.dtl 'difftool HEAD^'
+	git config --global difftool.prompt false
+
+	if [[ "${PLATFORM}" == "macos" ]]; then
+		git config --global credential.helper osxkeychain
+	else
+		git config --global credential.helper 'cache --timeout=86400'
+	fi
+
+	# delta is a mise tool on every platform, so it is always preferred; the
+	# diff-so-fancy fallback only matters on a host without mise shims.
+	if have delta; then
+		git config --global core.pager "delta --line-numbers"
+		git config --global interactive.diffFilter "delta --color-only --features=interactive"
+		git config --global delta.features "decorations"
+		git config --global delta.navigate "true"
+	elif have diff-so-fancy; then
+		git config --global core.pager "diff-so-fancy | less --tabs=4 -RFX"
+		git config --global interactive.diffFilter "diff-so-fancy --patch"
+	fi
+
+	git config --global color.ui true
+	git config --global color.diff-highlight.oldNormal "red bold"
+	git config --global color.diff-highlight.oldHighlight "red bold 52"
+	git config --global color.diff-highlight.newNormal "green bold"
+	git config --global color.diff-highlight.newHighlight "green bold 22"
+	git config --global color.diff.meta "11"
+	git config --global color.diff.frag "magenta bold"
+	git config --global color.diff.func "146 bold"
+	git config --global color.diff.commit "yellow bold"
+	git config --global color.diff.old "red bold"
+	git config --global color.diff.new "green bold"
+	git config --global color.diff.whitespace "red reverse"
+}
+
+# ---------------------------------------------------------------------------
+# zsh — replaces setup_zsh()'s plugin-manager half (the login shell is
+# declared as [bootstrap.user] login_shell = "zsh")
+# ---------------------------------------------------------------------------
+setup_zsh() {
+	local legacy dir
+	legacy=(
+		"${HOME}/.oh-my-zsh"
+		"${HOME}/.antigen"
+		"${HOME}/.zplug"
+		"${HOME}/.zi"
+		"${HOME}/.zinit"
+		"${HOME}/.local/share/zinit"
+	)
+	for dir in "${legacy[@]}"; do
+		if [[ -e "${dir}" ]]; then
+			warn "Removing legacy zsh plugin manager ${dir}"
+			rm -rf "${dir}"
+		fi
+	done
+
+	# ~/.zshrc also clones znap on first start; do it here so the first shell
+	# after bootstrap does not have to.
+	if [[ -d "${ZNAP_DIR}/.git" ]]; then
+		ok "znap already installed"
+	else
+		step "Installing znap (zsh-snap)"
+		mkdir -p "$(dirname "${ZNAP_DIR}")"
+		git clone --depth 1 "${ZNAP_REPO}" "${ZNAP_DIR}" || warn "znap installation failed"
+	fi
+}
+
+# ---------------------------------------------------------------------------
+# Ruby — replaces setup_rbenv()
+# ---------------------------------------------------------------------------
+setup_rbenv() {
+	have rbenv || return 0
+	local rbenv_root plugin gems
+	rbenv_root="$(rbenv root)"
+	plugin="${rbenv_root}/plugins/rbenv-default-gems"
+	gems="${DOTFILES}/package-managers/default-gems"
+	[[ -f "${gems}" ]] || return 0
+	if [[ ! -d "${plugin}/.git" ]]; then
+		step "Installing rbenv-default-gems"
+		git clone --depth 1 https://github.com/rbenv/rbenv-default-gems.git "${plugin}" ||
+			warn "Could not install rbenv-default-gems"
+	fi
+	[[ -d "${plugin}/.git" ]] && ln -sfn "${gems}" "${rbenv_root}/default-gems"
+}
+
+# ---------------------------------------------------------------------------
+# x-cmd — not in the mise registry; a self-updating shell framework
+# ---------------------------------------------------------------------------
+install_xcmd() {
+	local xbin="${HOME}/.x-cmd.root/bin/x"
+	if [[ -x "${xbin}" ]]; then
+		ok "x-cmd already installed"
+		return 0
+	fi
+	step "Installing x-cmd"
+	if have curl; then
+		bash -c 'eval "$(curl -fsSL "$1")"' _ "${XCMD_INSTALLER}" || warn "x-cmd installation failed"
+	elif have wget; then
+		bash -c 'eval "$(wget -qO- "$1")"' _ "${XCMD_INSTALLER}" || warn "x-cmd installation failed"
+	fi
+}
+
+# ---------------------------------------------------------------------------
+# diff-so-fancy fatpack — only on hosts without Homebrew (rpi, wsl)
+# ---------------------------------------------------------------------------
+install_diff_so_fancy_fatpack() {
+	have diff-so-fancy && return 0
+	[[ -x "${HOME}/bin/diff-so-fancy" ]] && return 0
+	have brew && return 0
+	have curl || return 0
+	step "Installing diff-so-fancy"
+	mkdir -p "${HOME}/bin"
+	if curl -fsSL "${DIFF_SO_FANCY_FATPACK}" -o "${HOME}/bin/diff-so-fancy"; then
+		chmod +x "${HOME}/bin/diff-so-fancy"
+	else
+		warn "Could not install diff-so-fancy"
+	fi
+}
+
+# ---------------------------------------------------------------------------
+# Flatpak — mise installs no Flatpak remotes, and the app needs one
+# ---------------------------------------------------------------------------
+setup_flatpak() {
+	have flatpak || return 0
+	step "Flatpak: flathub remote and OBS"
+	flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo ||
+		warn "Could not add the flathub remote"
+	flatpak install -y flathub com.obsproject.Studio || warn "Could not install OBS via flatpak"
+}
+
+# ---------------------------------------------------------------------------
+# macOS — replaces setup_macos()'s chflags (Xcode CLT is checked by bootstrap.sh)
+# ---------------------------------------------------------------------------
+setup_macos() {
+	chflags nohidden "${HOME}/Library" 2>/dev/null || true
+}
+
+main() {
+	detect_platform
+	case "${PLATFORM}" in
+	macos) setup_macos ;;
+	ubuntu | rpi) setup_flatpak ;;
+	esac
+
+	setup_git
+	setup_zsh
+	setup_rbenv
+	install_xcmd
+	case "${PLATFORM}" in
+	ubuntu | rpi | wsl) install_diff_so_fancy_fatpack ;;
+	esac
+
+	ok "post-bootstrap steps complete (${PLATFORM})"
+}
+
+main "$@"

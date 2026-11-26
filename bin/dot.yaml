@@ -1,3 +1,5 @@
+# NOTE: superseded by mise.toml / mise.<os>.toml for `mise bootstrap`;
+# this file is only used by archived/bootstrap-rotz.sh (rotz).
 global:
   links:
     makeJSON.sh: ~/bin/makeJSON.sh

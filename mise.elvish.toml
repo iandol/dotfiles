@@ -1,0 +1,17 @@
+# =============================================================================
+# Elvish-only host (cagelab-dev) — MISE_ENV=elvish
+# =============================================================================
+# rotz gated the zsh/bash links with a handlebars `#unless` block. In mise the
+# same machine selects this environment from ~/.config/mise/miserc.local.toml:
+#
+#   env = ["elvish"]
+#
+# which disables the zsh/bash entries inherited from mise.toml.
+
+[dotfiles]
+"~/.zshrc" = { enabled = false }
+"~/.zprofile" = { enabled = false }
+"~/.zshenv" = { enabled = false }
+"~/.bashrc" = { enabled = false }
+"~/.bash_profile" = { enabled = false }
+"~/.config/aliases" = { enabled = false }

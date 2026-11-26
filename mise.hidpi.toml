@@ -1,0 +1,8 @@
+# =============================================================================
+# HiDPI hosts — MISE_ENV=hidpi (set in ~/.config/mise/miserc.local.toml)
+# =============================================================================
+# A selected environment overrides the platform files, so this entry replaces
+# the 100 dpi ~/.Xresources declared in mise.linux.toml.
+
+[dotfiles]
+"~/.Xresources" = "tiling/Xresources150"

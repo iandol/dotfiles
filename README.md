@@ -2,7 +2,18 @@
 
 > The main repository is: [codeberg.org/iandol/dotfiles](https://codeberg.org/iandol/dotfiles)
 
-I work on macOS / Ubuntu / Raspberry Pi OS / occasionally Windows 11 (WSL or msys2), so need to tweak my dotfiles for each. I symlink files to their respective locations, using [`rotz`](https://github.com/volllly/rotz) as my dotfiles manager ([makeLinks.sh](./archive/makeLinks.sh) was my older manual solution).
+I work on macOS / Ubuntu / Raspberry Pi OS / occasionally Windows 11 (WSL or msys2), so need to tweak my dotfiles for each. A new machine is provisioned with [`mise bootstrap`](https://mise.jdx.dev/bootstrap.html):
+
+```bash
+git clone https://codeberg.org/iandol/dotfiles.git ~/.dotfiles && ~/.dotfiles/bootstrap.sh
+```
+
+`bootstrap.sh` only seeds mise and Homebrew, then `mise bootstrap` installs the
+system packages, links the dotfiles, sets the login shell and installs the tools
+declared in `mise*.toml`. See [docs/mise-bootstrap.md](docs/mise-bootstrap.md)
+for what moved where. The previous [`rotz`](https://github.com/volllly/rotz)
+setup (`dot.yaml` files) is untouched and still usable through
+[archived/bootstrap-rotz.sh](archived/bootstrap-rotz.sh); [makeLinks.sh](./archived/makeLinks.sh) was my older manual solution.
 
 My *favourite interactive shell* is [**_Elvish_**](https://elv.sh) — with a fallback to `zsh`. `elvish` is a simple and elegant shell programming language, easier with far less legacy complexity and cruft compared to POSIX shells. Nice interactive features out-of-the-box. My elvish modules are here: [iandol/elvish-modules](https://github.com/iandol/elvish-modules).
 

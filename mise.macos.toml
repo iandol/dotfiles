@@ -1,0 +1,128 @@
+# =============================================================================
+# macOS — loaded automatically via auto_env (.miserc.toml sets auto_env = true)
+# =============================================================================
+# Homebrew itself is installed by bootstrap.sh first (the user's shell configs
+# `eval "$(brew shellenv)"`, so a real `brew` is expected on PATH); mise then
+# installs the missing formulae/casks declaratively.
+
+# -----------------------------------------------------------------------------
+# Dotfiles — rotz's `darwin:` sections
+# -----------------------------------------------------------------------------
+
+[dotfiles]
+
+# --- bin --------------------------------------------------------------------
+"~/Library/Application Support/LibreOffice/4/user/Scripts/python/FitImagesToPageWidth.py" = "bin/FitImagesToPageWidth.py"
+"~/Library/Application Support/org.inkscape.Inkscape/config/inkscape/extensions/remove_text_length.py" = "bin/remove_text_length.py"
+"~/Library/Application Support/org.inkscape.Inkscape/config/inkscape/extensions/remove_text_length.inx" = "bin/remove_text_length.inx"
+"~/bin/runSync.applescript" = "bin/runSync.applescript"
+"~/bin/airdrop" = "bin/airdrop"
+
+# --- LaunchAgents (plists only; launchctl is left to the user) --------------
+"~/Library/LaunchAgents/dotfilesSync.plist" = "daemons/dotfilesSync.plist"
+"~/Library/LaunchAgents/processPandocJSON.plist" = "daemons/processPandocJSON.plist"
+"~/Library/LaunchAgents/syncBookends.plist" = "daemons/syncBookends.plist"
+"~/Library/LaunchAgents/setenv_XDG_CONFIG_HOME.plist" = "daemons/setenv_XDG_CONFIG_HOME.plist"
+"~/Library/LaunchAgents/local.bookends-mcp.plist" = "daemons/local.bookends-mcp.plist"
+
+# --- window managers / bar --------------------------------------------------
+"~/.config/aerospace/aerospace.toml" = "tiling/aerospace.toml"
+"~/.config/aerospace/scratchpad.sh" = "tiling/scratchpad.sh"
+"~/.config/rift/config.toml" = "tiling/rift.toml"
+"~/.config/paneru/paneru.toml" = "tiling/paneru.toml"
+"~/.config/sketchybar/sketchybarrc" = "tiling/sketchybarrc"
+"~/.config/sketchybar/plugins" = "tiling/sbplugins"
+
+# --- clash-verge ------------------------------------------------------------
+"~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "tools/clash.yaml"
+
+# -----------------------------------------------------------------------------
+# Homebrew
+# -----------------------------------------------------------------------------
+
+[bootstrap.brew]
+# Write the metadata Homebrew expects, so the user's `brew upgrade` / `brew
+# outdated` keep managing casks mise installs (aliases: brewUpAll).
+homebrew_metadata = true
+
+[bootstrap.packages]
+
+# --- formulae (replaces setup_macos's brew_install list) --------------------
+"brew:git" = "latest"
+"brew:bat" = "latest"
+"brew:p7zip" = "latest"
+"brew:fzf" = "latest"
+"brew:ruby-build" = "latest"
+"brew:zsh" = "latest"
+"brew:neovim" = "latest"
+"brew:figlet" = "latest"
+"brew:prettyping" = "latest"
+"brew:ansiweather" = "latest"
+"brew:media-info" = "latest"
+"brew:git-delta" = "latest"
+"brew:diff-so-fancy" = "latest"
+"brew:pandoc" = "latest"
+"brew:pandoc-crossref" = "latest"
+"brew:multimarkdown" = "latest"
+"brew:libusb" = "latest"
+"brew:exodriver" = "latest"
+"brew:yt-dlp" = "latest"
+"brew:carapace" = "latest"
+# v2raya lives in its own tap; the fully-qualified name makes mise read
+# https://github.com/v2raya/homebrew-v2raya directly.
+"brew:v2raya/v2raya/v2raya" = "latest"
+# mpv and r are formulae, not casks (the old script passed them to --cask and
+# failed silently).
+"brew:mpv" = "latest"
+"brew:r" = "latest"
+
+# --- fonts (casks) ----------------------------------------------------------
+"brew-cask:font-symbols-only-nerd-font" = "latest"
+"brew-cask:font-recursive-code" = "latest"
+"brew-cask:font-fantasque-sans-mono" = "latest"
+"brew-cask:font-fira-code" = "latest"
+"brew-cask:font-jetbrains-mono" = "latest"
+"brew-cask:font-cascadia-code" = "latest"
+"brew-cask:font-libertinus" = "latest"
+"brew-cask:font-stix" = "latest"
+"brew-cask:font-alegreya" = "latest"
+"brew-cask:font-alegreya-sans" = "latest"
+"brew-cask:iandol/adobe-fonts/font-source-sans" = "latest"
+"brew-cask:iandol/adobe-fonts/font-source-serif" = "latest"
+
+# --- clash GUI --------------------------------------------------------------
+"brew-cask:clash-verge-rev" = "latest"
+
+# --- GUI applications (opt-in: ./bootstrap.sh --gui selects ENV=gui) --------
+# The old script asked "Install GUI applications (casks)?"; the `gui`
+# environment is the declarative equivalent.
+"brew-cask:alfred" = { env = "gui" }
+"brew-cask:blackhole-2ch" = { env = "gui" }
+"brew-cask:bettertouchtool" = { env = "gui" }
+"brew-cask:betterzip" = { env = "gui" }
+"brew-cask:bitwarden" = { env = "gui" }
+"brew-cask:bookends" = { env = "gui" }
+"brew-cask:calibre" = { env = "gui" }
+"brew-cask:daisydisk" = { env = "gui" }
+"brew-cask:deckset" = { env = "gui" }
+"brew-cask:draw-things" = { env = "gui" }
+"brew-cask:ff-works" = { env = "gui" }
+"brew-cask:forklift" = { env = "gui" }
+"brew-cask:fsnotes" = { env = "gui" }
+"brew-cask:hex-fiend" = { env = "gui" }
+"brew-cask:iina" = { env = "gui" }
+"brew-cask:imageoptim" = { env = "gui" }
+"brew-cask:inkscape" = { env = "gui" }
+"brew-cask:kitty" = { env = "gui" }
+"brew-cask:knockknock" = { env = "gui" }
+"brew-cask:launchcontrol" = { env = "gui" }
+"brew-cask:nomachine" = { env = "gui" }
+"brew-cask:prince" = { env = "gui" }
+"brew-cask:proxyman" = { env = "gui" }
+"brew-cask:scrivener" = { env = "gui" }
+"brew-cask:suspicious-package" = { env = "gui" }
+"brew-cask:syntax-highlight" = { env = "gui" }
+"brew-cask:xld" = { env = "gui" }
+"brew-cask:wechat" = { env = "gui" }
+"brew-cask:visual-studio-code" = { env = "gui" }
+"brew-cask:zerotier-one" = { env = "gui" }

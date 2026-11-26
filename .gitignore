@@ -11,3 +11,7 @@
 editors/vim/.vim/plugged
 editors/vim/.vim/.netrwhist
 .dots
+.miserc.local.toml
+miserc.local.toml
+mise.*.local.toml
+mise.local.toml

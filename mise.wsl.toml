@@ -1,0 +1,24 @@
+# =============================================================================
+# WSL — loaded when bootstrap.sh selects MISE_ENV=wsl
+# =============================================================================
+# Kept deliberately small: no Homebrew, no X11 desktop packages.
+
+[bootstrap.packages]
+"apt:build-essential" = "latest"
+"apt:vim" = "latest"
+"apt:curl" = "latest"
+"apt:7zip" = "latest"
+"apt:7zip-rar" = "latest"
+"apt:file" = "latest"
+"apt:zsh" = "latest"
+"apt:git" = "latest"
+"apt:figlet" = "latest"
+"apt:jq" = "latest"
+"apt:ansiweather" = "latest"
+"apt:wget" = "latest"
+"apt:rbenv" = "latest"
+"apt:ruby" = "latest"
+"apt:gawk" = "latest"
+# ripgrep/fd-find were installed by tools/dot.yaml's `installs` hook.
+"apt:ripgrep" = "latest"
+"apt:fd-find" = "latest"

@@ -1,0 +1,80 @@
+# =============================================================================
+# Linux (Ubuntu, Raspberry Pi OS, WSL) — loaded automatically via auto_env
+# =============================================================================
+# Declare here what is true for every Linux machine. Distro specifics live in
+# mise.ubuntu.toml / mise.rpi.toml / mise.wsl.toml, selected by bootstrap.sh.
+
+# -----------------------------------------------------------------------------
+# Dotfiles — rotz's `linux:` sections
+# -----------------------------------------------------------------------------
+
+[dotfiles]
+
+# --- bin --------------------------------------------------------------------
+"~/bin/matlab_hang_capture.sh" = "bin/matlab_hang_capture.sh"
+"~/bin/matlab_hang_toolinstall.sh" = "bin/matlab_hang_toolinstall.sh"
+"~/bin/installV2RAYA.sh" = "bin/installV2RAYA.sh"
+"~/bin/snapcache.sh" = "bin/snapcache.sh"
+"~/.config/LibreOffice/4/user/Scripts/python/FitImagesToPageWidth.py" = "bin/FitImagesToPageWidth.py"
+
+# --- window managers --------------------------------------------------------
+"~/.config/i3/config" = "tiling/i3config"
+"~/.config/i3status/config" = "tiling/i3status"
+"~/.config/polybar/config.ini" = "tiling/polybar.ini"
+"~/.config/polybar/launch.sh" = "tiling/polybar.sh"
+"~/.config/sway/config" = "tiling/swayconfig"
+
+# --- Xresources -------------------------------------------------------------
+# 100 dpi default; HiDPI hosts (cog5, cog-WS1, cog6) select the `hidpi`
+# environment in ~/.config/mise/miserc.local.toml, which replaces this entry
+# with tiling/Xresources150 (see mise.hidpi.toml).
+"~/.Xresources" = "tiling/Xresources100"
+
+# --- clash-verge ------------------------------------------------------------
+"~/.local/share/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "tools/clash.yaml"
+
+# -----------------------------------------------------------------------------
+# apt packages shared by Ubuntu and Raspberry Pi OS — replaces apt_install()
+# -----------------------------------------------------------------------------
+# A "latest" entry is satisfied by whatever version is installed: apply only
+# installs missing packages, `mise bootstrap packages upgrade` updates them.
+# Running from bootstrap.sh this is preceded by a small seed install
+# (build-essential curl file git) so Homebrew can be installed first.
+
+[bootstrap.packages]
+"apt:build-essential" = "latest"
+"apt:gparted" = "latest"
+"apt:vim" = "latest"
+"apt:curl" = "latest"
+"apt:file" = "latest"
+"apt:zsh" = "latest"
+"apt:git" = "latest"
+"apt:mc" = "latest"
+"apt:wget" = "latest"
+"apt:gawk" = "latest"
+"apt:mesa-utils" = "latest"
+"apt:exfatprogs" = "latest"
+"apt:libglut-dev" = "latest"
+"apt:openssh-server" = "latest"
+"apt:xorg" = "latest"
+"apt:i3" = "latest"
+"apt:rofi" = "latest"
+"apt:feh" = "latest"
+"apt:xdotool" = "latest"
+"apt:figlet" = "latest"
+"apt:jq" = "latest"
+"apt:ansiweather" = "latest"
+"apt:htop" = "latest"
+"apt:libunrar5t64" = "latest"
+"apt:libdc1394-25" = "latest"
+"apt:libraw1394-11" = "latest"
+"apt:synaptic" = "latest"
+"apt:zathura" = "latest"
+"apt:zathura-pdf-poppler" = "latest"
+"apt:zathura-ps" = "latest"
+"apt:flatpak" = "latest"
+"apt:wakeonlan" = "latest"
+"apt:etherwake" = "latest"
+"apt:python3-pip" = "latest"
+"apt:python3-venv" = "latest"
+"apt:kitty-terminfo" = "latest"

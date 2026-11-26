@@ -1,0 +1,44 @@
+# =============================================================================
+# Ubuntu workstation — loaded when bootstrap.sh selects MISE_ENV=ubuntu
+# =============================================================================
+
+[bootstrap.packages]
+# --- apt: workstation extras ------------------------------------------------
+"apt:apt-transport-https" = "latest"
+"apt:ca-certificates" = "latest"
+"apt:software-properties-common" = "latest"
+"apt:libglu1-mesa-dev" = "latest"
+"apt:7zip" = "latest"
+"apt:7zip-rar" = "latest"
+"apt:gstreamer1.0-plugins-bad" = "latest"
+"apt:gstreamer1.0-plugins-good" = "latest"
+"apt:gstreamer1.0-plugins-ugly" = "latest"
+"apt:unicode" = "latest"
+"apt:gucharmap" = "latest"
+"apt:network-manager-applet" = "latest"
+"apt:blueman" = "latest"
+"apt:matlab-support" = "latest"
+
+# --- snap: replaces snap_install() ------------------------------------------
+"snap:code" = { classic = true }
+"snap:vlc" = "latest"
+
+# --- Homebrew formulae ------------------------------------------------------
+# fzf and starship are installed as mise tools (see package-managers/mise.toml),
+# so only the Homebrew-only helper remains.
+"brew:httping" = "latest"
+
+# --- Homebrew font casks ----------------------------------------------------
+# On Linux mise installs font casks into ${XDG_DATA_HOME:-~/.local/share}/fonts,
+# so the old `link_brew_fonts` step (sudo symlinks into /usr/local/share/fonts)
+# is no longer needed.
+"brew-cask:font-symbols-only-nerd-font" = "latest"
+"brew-cask:font-recursive-code" = "latest"
+"brew-cask:font-fantasque-sans-mono" = "latest"
+"brew-cask:font-fira-code" = "latest"
+"brew-cask:font-jetbrains-mono" = "latest"
+"brew-cask:font-cascadia-code" = "latest"
+"brew-cask:font-libertinus" = "latest"
+"brew-cask:font-alegreya" = "latest"
+"brew-cask:font-alegreya-sans" = "latest"
+"brew-cask:font-stix" = "latest"

@@ -1,0 +1,26 @@
+# =============================================================================
+# Raspberry Pi OS — loaded when bootstrap.sh selects MISE_ENV=rpi
+# =============================================================================
+
+[dotfiles]
+# Raspberry Pi gets its own prompt config (no Nerd Font terminal profile).
+# `starshiprpi.toml` lives in tools/ and overrides the shared starship.toml.
+"~/.config/starship.toml" = "tools/starshiprpi.toml"
+
+[bootstrap.packages]
+# --- apt: Pi-specific -------------------------------------------------------
+"apt:pipewire-pulse" = "latest"
+"apt:pulseaudio-utils" = "latest"
+"apt:p7zip-full" = "latest"
+"apt:p7zip-rar" = "latest"
+"apt:exfat-fuse" = "latest"
+"apt:snapd" = "latest"
+
+# --- snap -------------------------------------------------------------------
+# starship is not a mise tool on 32-bit Pis; the edge snap matches what
+# bootstrap.sh installed before. Drop the channel on a 64-bit Pi if you prefer
+# the stable release.
+"snap:core" = "latest"
+"snap:starship" = { channel = "edge" }
+"snap:code" = { classic = true }
+"snap:vlc" = "latest"

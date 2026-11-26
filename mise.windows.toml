@@ -1,0 +1,9 @@
+# =============================================================================
+# Windows / msys2 — not driven by bootstrap.sh yet
+# =============================================================================
+# windows bootstrap is still bootstrap.ps1; this file only keeps the
+# PowerShell profile in the same declarative place. mise on Windows supports
+# [dotfiles] but not the POSIX bootstrap parts.
+
+[dotfiles]
+'~\Documents\PowerShell\Microsoft.PowerShell_profile.ps1' = 'shells/powershell/Microsoft.PowerShell_profile.ps1'

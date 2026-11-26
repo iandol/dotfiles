@@ -1,0 +1,9 @@
+# mise reads this before any other config file.
+#
+# auto_env makes mise load the platform config files by itself:
+#   mise.unix.toml, mise.linux.toml / mise.macos.toml, then
+#   mise.linux-x64.toml / mise.linux-arm64.toml / mise.macos-arm64.toml
+# Selected environments (-E / MISE_ENV) still take precedence.
+#
+# It must live here (not mise.toml): it decides which files mise discovers.
+auto_env = true
