@@ -44,7 +44,23 @@ have() { command -v "$1" >/dev/null 2>&1; }
 run() { if ((DRY_RUN)); then info "[dry-run] $*"; else "$@"; fi; }
 
 usage() {
-	sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//'
+	cat <<'EOF'
+bootstrap.sh — provision a machine with mise.
+
+This script only seeds what mise needs and then hands over to `mise bootstrap`,
+which applies the declarative setup in mise*.toml: system packages, dotfile
+links, the login shell, mise shell activation, tools, and finally
+bootstrap/post.sh for the imperative remainder.
+
+  ./bootstrap.sh              full setup for this platform
+  ./bootstrap.sh --gui        macOS: also install the GUI casks (env gui)
+  ./bootstrap.sh --no-brew    skip the Homebrew install
+  ./bootstrap.sh -n           preview: show what mise would change
+
+Platforms: macOS, Ubuntu, Raspberry Pi OS, WSL.
+
+The previous rotz/imperative script is kept as archived/bootstrap-rotz.sh.
+EOF
 	exit 0
 }
 
@@ -71,9 +87,14 @@ detect_platform() {
 # Existing machine-local env selections (hidpi, elvish, ...) must survive the
 # platform environment being added, so merge them rather than replacing them.
 existing_envs() {
-	[[ -f "${MISERC_LOCAL}" ]] || return 0
-	sed -n 's/^[[:space:]]*env[[:space:]]*=[[:space:]]*\[\(.*\)\].*/\1/p' "${MISERC_LOCAL}" |
-		tr -d '" ' | tr ',' '\n' | grep -v '^$' | paste -sd, -
+	local shell_env="${MISE_ENV:-}"
+	if [[ -f "${MISERC_LOCAL}" ]]; then
+		local file_env
+		file_env="$(sed -n 's/^[[:space:]]*env[[:space:]]*=[[:space:]]*\[\(.*\)\].*/\1/p' "${MISERC_LOCAL}" |
+			tr -d '" ' | tr ',' '\n' | grep -v '^$' | paste -sd, -)"
+		shell_env="${shell_env:+${shell_env},}${file_env}"
+	fi
+	printf '%s' "${shell_env}"
 }
 
 platform_envs() {
@@ -175,7 +196,10 @@ setup_dotfiles() {
 	local file
 	for file in "${DOTFILES_DIR}"/mise*.toml "${DOTFILES_DIR}/.miserc.toml"; do
 		[[ -f "${file}" ]] || continue
-		run mise trust "${file}" || warn "Could not trust ${file}"
+		# Trusting only records the path; it must happen even for --dry-run,
+		# otherwise mise silently ignores an untrusted config and previews
+		# nothing at all.
+		mise trust "${file}" >/dev/null || warn "Could not trust ${file}"
 	done
 }
 
@@ -214,8 +238,7 @@ main() {
 	step "mise bootstrap (MISE_ENV=${MISE_ENV:-none})"
 	mise -C "${DOTFILES_DIR}" "${args[@]}" || die "mise bootstrap reported errors; rerun: cd ${DOTFILES_DIR} && MISE_ENV=${MISE_ENV} mise bootstrap"
 
-	printf '\n--->>> Done. Restart your terminal (or log out) to use %s.\n' \
-		"${PLATFORM/#ubuntu/zsh}"
+	printf '\n--->>> Done. Restart your terminal (or log out) to pick up the new shell and tools.\n'
 }
 
 # Allow `source bootstrap.sh` for testing the helpers without running a bootstrap.

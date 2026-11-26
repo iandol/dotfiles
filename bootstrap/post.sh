@@ -230,4 +230,7 @@ main() {
 	ok "post-bootstrap steps complete (${PLATFORM})"
 }
 
-main "$@"
+# Allow `source post.sh` for testing the helpers without running every step.
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+	main "$@"
+fi
