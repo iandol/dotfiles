@@ -8,6 +8,8 @@
 #   cd ~/.dotfiles/bootstrap && mise bootstrap       apply by hand
 #   cd ~/.dotfiles/bootstrap && mise bootstrap -n    preview
 #   cd ~/.dotfiles/bootstrap && mise bootstrap status  show drift
+#   cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --upgrade
+#                                                      update mise + packages + tools
 #
 # Layout (everything lives in this directory so the repo root stays tidy;
 # mise only reads a project config from the directory it runs in, and `cd`

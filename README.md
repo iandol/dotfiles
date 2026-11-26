@@ -18,9 +18,16 @@ Useful flags:
 
 ```bash
 ~/.dotfiles/bootstrap.sh -n       # preview what would change, change nothing
+~/.dotfiles/bootstrap.sh --self-update --upgrade   # update mise, packages, tools, dotfiles
 ~/.dotfiles/bootstrap.sh --gui    # macOS: also install the GUI casks
 ~/.dotfiles/bootstrap.sh --no-brew
 ```
+
+Re-running bootstrap is safe — it only changes what differs — so keep an
+existing machine up to date with `~/.dotfiles/bootstrap.sh --self-update
+--upgrade` (pull, update mise, upgrade declared packages and tools, re-apply
+dotfiles). For a quick tools-only update without sudo, `mise self-update &&
+mise upgrade` is still the everyday command.
 
 On a fresh Ubuntu/RPi it installs `git`/`curl`/`build-essential` first with
 `sudo apt`; on macOS it stops and asks you to install the Xcode Command Line

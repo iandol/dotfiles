@@ -33,6 +33,7 @@ DRY_RUN=0
 WITH_GUI=0
 WITH_BREW=1
 PLATFORM=""
+MISE_EXTRA=()
 
 if [[ -t 1 && -n "${TERM:-}" ]]; then
 	readonly C_RESET=$'\e[0m' C_CYAN=$'\e[36m' C_GREEN=$'\e[32m' C_YELLOW=$'\e[33m' C_RED=$'\e[31m'
@@ -57,9 +58,13 @@ links, the login shell, mise shell activation, tools, and finally
 bootstrap/post.sh for the imperative remainder.
 
   ./bootstrap.sh              full setup for this platform
+  ./bootstrap.sh -n           preview: show what mise would change
+  ./bootstrap.sh --self-update --upgrade
+                              update mise, then every declared package, tool
+                              and dotfile (safe to rerun; also git-pulls the
+                              repo first)
   ./bootstrap.sh --gui        macOS: also install the GUI casks (env gui)
   ./bootstrap.sh --no-brew    skip the Homebrew install
-  ./bootstrap.sh -n           preview: show what mise would change
 
 Platforms: macOS, Ubuntu, Raspberry Pi OS, WSL.
 
@@ -214,6 +219,7 @@ main() {
 		-n | --dry-run) DRY_RUN=1 ;;
 		--gui) WITH_GUI=1 ;;
 		--no-brew) WITH_BREW=0 ;;
+		--self-update | --upgrade | --update) MISE_EXTRA+=("$1") ;;
 		-h | --help) usage ;;
 		*) die "Unknown option: $1 (try --help)" ;;
 		esac
@@ -238,6 +244,7 @@ main() {
 	export MISE_ENV="${envs}"
 	args=(bootstrap --yes)
 	((DRY_RUN)) && args=(bootstrap --dry-run)
+	((${#MISE_EXTRA[@]})) && args+=("${MISE_EXTRA[@]}")
 
 	step "mise bootstrap (MISE_ENV=${MISE_ENV:-none})"
 	# Run *inside* bootstrap/, not with `mise -C`: -C moves config discovery but

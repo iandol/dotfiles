@@ -16,10 +16,63 @@ Everything mise applies is idempotent and inspectable:
 | --- | --- |
 | `./bootstrap.sh` | seed mise + Homebrew, clone/update the repo, then `mise bootstrap` |
 | `./bootstrap.sh -n` | the same without changing anything |
+| `./bootstrap.sh --self-update --upgrade` | update mise, every declared package, every tool and the dotfiles |
 | `./bootstrap.sh --gui` | macOS: also install the GUI casks (`ENV=gui`) |
 | `cd ~/.dotfiles/bootstrap && mise bootstrap status` | drift for every part |
 | `cd ~/.dotfiles/bootstrap && mise bootstrap --only packages` | one part only |
 | `cd ~/.dotfiles/bootstrap && mise dot apply` | dotfile links only |
+
+## Updating an existing machine
+
+`mise bootstrap` is a converge command: a part that already matches the config
+is left alone, so re-running it is supported, not a fresh-machine-only action.
+
+```bash
+~/.dotfiles/bootstrap.sh --self-update --upgrade
+```
+
+`bootstrap.sh` first does `git pull --ff-only` on `~/.dotfiles`, then passes
+`--self-update --upgrade` through to `mise bootstrap`, which:
+
+- runs `mise self-update` and re-executes with the new version (the flag existing
+  at all is why this is one command rather than three);
+- installs anything missing, then upgrades every declared package —
+  `apt-get update` + `apt-get install --only-upgrade`, `snap refresh`,
+  `brew upgrade` for the declared formulae and casks;
+- upgrades every declared tool with `mise upgrade` (no `--bump`, so ranges such
+  as `java = "25"` stay at 25; `latest` entries fetch the newest release);
+- re-applies the dotfile entries (a no-op unless the pull changed one);
+- sets the login shell and shell activation;
+- runs `bootstrap/post.sh` again: git config, znap, rbenv-default-gems, x-cmd,
+  Flatpak remote + OBS, diff-so-fancy.
+
+Hooks and the `bootstrap` task run on every bootstrap by design, so they are
+written to be idempotent — but they are why a full run takes minutes and asks
+for sudo, while `mise upgrade` alone does not.
+
+What it does **not** do:
+
+- bump `[tools]` version ranges (`mise upgrade --bump` rewrites the config) or
+  move a pinned package version;
+- upgrade Homebrew itself, or formulae/casks that the repo does not declare —
+  that is still `brew update && brew upgrade`, your `brewUpAll` alias;
+- restart services or reboot, so an upgraded `openssh-server` or `i3` takes
+  effect on the next restart/logout;
+- `--update` is only needed for `--from`/`--adopt` checkouts (it fast-forwards
+  the reused checkout); this repo is a normal clone and `bootstrap.sh` already
+  pulls it.
+
+For a quick tools-only update that needs no sudo, the old command is still the
+right everyday one:
+
+```bash
+mise self-update && mise upgrade
+```
+
+Use `bootstrap.sh --self-update --upgrade` when you also want packages, dotfiles
+and the post-bootstrap steps converged: monthly, after changing `bootstrap/*.toml`,
+or when a new machine's state has drifted. `mise bootstrap` on its own never
+git-pulls the repo — only `bootstrap.sh` does that.
 
 ## What moved to mise
 
