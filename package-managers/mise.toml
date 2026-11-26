@@ -121,8 +121,8 @@ cargo-binstall = "latest"
 # ------------------------------------------------------------
 
 [tasks.relink]
-description = "Run rotz link"
-run = "rotz link -f"
+description = "Run mise-en-place relink"
+run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status && cd $OD"
 
 [tasks.elv-cache-clean]
 description = "Clean the elvish eval cache"
@@ -146,8 +146,7 @@ run = "sudo ~/bin/snapcache.sh"
 
 [settings]
 
-minimum_release_age = "2h"
-color_theme = "catpuccin"
+minimum_release_age = "1h"
 github.credential_command = "gh auth token"
 
 # Use conda-forge for all conda: tools

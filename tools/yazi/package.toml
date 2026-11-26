@@ -15,8 +15,8 @@ hash = "187cc58ba7ac3befd49c342129e6f1b6"
 
 [[plugin.deps]]
 use = "uhs-robert/sshfs"
-rev = "2113cf6"
-hash = "5f540c20805d1a73eea68c12e410d890"
+rev = "24a3c46"
+hash = "3021508e0a3ad98d865fc3c3a6d1439f"
 
 [[plugin.deps]]
 use = "iandol/sudo"
@@ -35,8 +35,8 @@ hash = "281da099c07ca923cc54623235ca75a5"
 
 [[plugin.deps]]
 use = "AminurAlam/yazi-plugins:preview-typst"
-rev = "28eea47"
-hash = "2aacd8b872663cc36ac6c5bf6b6dc867"
+rev = "aebeaa7"
+hash = "b51195fb14479a22751230b638830097"
 
 [[plugin.deps]]
 use = "ndtoan96/ouch"

@@ -195,14 +195,33 @@ install_diff_so_fancy_fatpack() {
 }
 
 # ---------------------------------------------------------------------------
-# Flatpak — mise installs no Flatpak remotes, and the app needs one
+# Flatpak — mise installs no Flatpak remotes, and the app needs one.
+# Always pin the installation: `flatpak install flathub ...` asks which
+# installation to use when the remote exists in both the system and user
+# installations, which blocks an unattended bootstrap.
 # ---------------------------------------------------------------------------
 setup_flatpak() {
 	have flatpak || return 0
-	step "Flatpak: flathub remote and OBS"
-	flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo ||
+	local app="com.obsproject.Studio"
+	local remote="flathub"
+	local url="https://dl.flathub.org/repo/flathub.flatpakrepo"
+
+	if flatpak info --system "${app}" >/dev/null 2>&1; then
+		ok "Flatpak ${app} already installed (system)"
+		return 0
+	fi
+	if flatpak info --user "${app}" >/dev/null 2>&1; then
+		ok "Flatpak ${app} already installed (user)"
+		return 0
+	fi
+
+	step "Flatpak: ${remote} remote and ${app}"
+	sudo flatpak remote-add --if-not-exists --system "${remote}" "${url}" || {
 		warn "Could not add the flathub remote"
-	flatpak install -y flathub com.obsproject.Studio || warn "Could not install OBS via flatpak"
+		return 0
+	}
+	sudo flatpak install --system --noninteractive -y "${remote}" "${app}" ||
+		warn "Could not install ${app} via flatpak"
 }
 
 # ---------------------------------------------------------------------------
@@ -221,7 +240,6 @@ main() {
 
 	setup_git
 	setup_zsh
-	setup_rbenv
 	install_xcmd
 	case "${PLATFORM}" in
 	ubuntu | rpi | wsl) install_diff_so_fancy_fatpack ;;

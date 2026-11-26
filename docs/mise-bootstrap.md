@@ -108,6 +108,12 @@ git-pulls the repo — only `bootstrap.sh` does that.
   installs Homebrew first and lets mise fill in missing formulae.
 - **Git configuration, znap, rbenv default gems, x-cmd.** No declarative
   equivalent; they live in `bootstrap/post.sh`.
+- **Flatpak.** mise installs no Flatpak remotes. `post.sh` adds `flathub` to the
+  **system** installation and installs OBS there, after first checking both
+  installations for an existing copy. The scope is pinned with `--system
+  --noninteractive`, because a bare `flatpak install flathub …` asks which
+  installation to use when the remote exists in both the system and user
+  installations, which would block an unattended run.
 - **LaunchAgent loading.** The plists are still dotfile symlinks; mise's
   `[bootstrap.macos.launchd.agents]` would additionally `launchctl load` them,
   which is deliberately left manual.
