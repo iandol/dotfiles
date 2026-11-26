@@ -195,33 +195,53 @@ install_diff_so_fancy_fatpack() {
 }
 
 # ---------------------------------------------------------------------------
-# Flatpak — mise installs no Flatpak remotes, and the app needs one.
-# Always pin the installation: `flatpak install flathub ...` asks which
-# installation to use when the remote exists in both the system and user
-# installations, which blocks an unattended bootstrap.
+# Flatpak apps (system installation)
 # ---------------------------------------------------------------------------
+# mise's `flatpak:` manager can install these, but it cannot configure the
+# flathub remote, and a fresh machine has none — so the remote and the first
+# install live here. Always pin the installation: `flatpak install flathub ...`
+# asks which installation to use when the remote exists in both the system and
+# user installations, which blocks an unattended bootstrap.
+#
+# Pinta and Bitwarden are Ubuntu-only; Pinta has no Raspberry Pi build.
+FLATPAK_APPS_UBUNTU=(
+	com.obsproject.Studio
+	com.github.PintaProject.Pinta
+	com.bitwarden.desktop
+)
+FLATPAK_APPS_RPI=(
+	com.obsproject.Studio
+)
+
 setup_flatpak() {
-	have flatpak || return 0
-	local app="com.obsproject.Studio"
+	local apps=("$@")
 	local remote="flathub"
 	local url="https://dl.flathub.org/repo/flathub.flatpakrepo"
+	local app missing=()
 
-	if flatpak info --system "${app}" >/dev/null 2>&1; then
-		ok "Flatpak ${app} already installed (system)"
-		return 0
-	fi
-	if flatpak info --user "${app}" >/dev/null 2>&1; then
-		ok "Flatpak ${app} already installed (user)"
-		return 0
-	fi
+	have flatpak || return 0
+	((${#apps[@]})) || return 0
 
-	step "Flatpak: ${remote} remote and ${app}"
+	for app in "${apps[@]}"; do
+		if flatpak info --system "${app}" >/dev/null 2>&1; then
+			ok "Flatpak ${app} already installed (system)"
+		elif flatpak info --user "${app}" >/dev/null 2>&1; then
+			ok "Flatpak ${app} already installed (user)"
+		else
+			missing+=("${app}")
+		fi
+	done
+	((${#missing[@]})) || return 0
+
+	step "Flatpak: ${remote} remote and ${missing[*]}"
 	sudo flatpak remote-add --if-not-exists --system "${remote}" "${url}" || {
 		warn "Could not add the flathub remote"
 		return 0
 	}
-	sudo flatpak install --system --noninteractive -y "${remote}" "${app}" ||
-		warn "Could not install ${app} via flatpak"
+	for app in "${missing[@]}"; do
+		sudo flatpak install --system --noninteractive -y "${remote}" "${app}" ||
+			warn "Could not install ${app} via flatpak"
+	done
 }
 
 # ---------------------------------------------------------------------------
@@ -235,7 +255,8 @@ main() {
 	detect_platform
 	case "${PLATFORM}" in
 	macos) setup_macos ;;
-	ubuntu | rpi) setup_flatpak ;;
+	ubuntu) setup_flatpak "${FLATPAK_APPS_UBUNTU[@]}" ;;
+	rpi) setup_flatpak "${FLATPAK_APPS_RPI[@]}" ;;
 	esac
 
 	setup_git

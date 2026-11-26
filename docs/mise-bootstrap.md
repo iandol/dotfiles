@@ -109,11 +109,15 @@ git-pulls the repo — only `bootstrap.sh` does that.
 - **Git configuration, znap, rbenv default gems, x-cmd.** No declarative
   equivalent; they live in `bootstrap/post.sh`.
 - **Flatpak.** mise installs no Flatpak remotes. `post.sh` adds `flathub` to the
-  **system** installation and installs OBS there, after first checking both
-  installations for an existing copy. The scope is pinned with `--system
-  --noninteractive`, because a bare `flatpak install flathub …` asks which
-  installation to use when the remote exists in both the system and user
-  installations, which would block an unattended run.
+  **system** installation and installs the app list there — OBS, Pinta and
+  Bitwarden on Ubuntu, OBS only on Raspberry Pi OS (Pinta has no Pi build) —
+  after first checking both installations for an existing copy. The scope is
+  pinned with `--system --noninteractive`, because a bare `flatpak install
+  flathub …` asks which installation to use when the remote exists in both the
+  system and user installations, which would block an unattended run. Add an app
+  to `FLATPAK_APPS_UBUNTU` / `FLATPAK_APPS_RPI` in `bootstrap/post.sh`; mise's
+  `flatpak:` package manager could declare them, but it cannot configure the
+  remote a fresh machine lacks.
 - **LaunchAgent loading.** The plists are still dotfile symlinks; mise's
   `[bootstrap.macos.launchd.agents]` would additionally `launchctl load` them,
   which is deliberately left manual.
