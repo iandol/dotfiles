@@ -7,7 +7,7 @@ set $mods Mod4+Shift
 
 # Font for window titles. Will also be used by the bar unless a different font
 # is used in the bar {} block below.
-font pango:Alegreya Sans Italic 12
+font pango:Alegreya Sans Italic 13
 
 # do we use polybar instead of i3bar?
 #exec_always --no-startup-id $HOME/.config/polybar/launch.sh
@@ -20,7 +20,7 @@ exec --no-startup-id dex --autostart --environment i3
 exec --no-startup-id xrdb -merge ~/.Xresources
 
 # wallpaper
-exec --no-startup-id /usr/bin/feh --bg-fill ~/.dotfiles/terminals/everforest.jpg
+exec --no-startup-id /usr/bin/feh --bg-fill "$HOME/.dotfiles/terminals/everforest.jpg"
 
 # bluetooth only if blueman is installed
 exec --no-startup-id command -v /usr/bin/blueman-applet && /usr/bin/blueman-applet
@@ -28,13 +28,14 @@ exec --no-startup-id command -v /usr/bin/blueman-applet && /usr/bin/blueman-appl
 # xss-lock listens for X screensaver and logind sleep events. The
 # --transfer-sleep-lock flag lets i3lock hold the logind delay lock until the
 # screen is actually locked, so suspend cannot race past the lock.
-exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock --nofork
+exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock --nofork -i "$HOME/.dotfiles/terminals/nord.png"
 
-# Lock after two hours of inactivity: xset expects timeout and cycle in
-# seconds, so 7200 = 2 h. Keep DPMS disabled as before; i3lock blanks the
-# screen when the screensaver fires.
+# Lock after two hours of inactivity; xss-lock starts i3lock when the X
+# screensaver activates. Turn the display off after three hours (DPMS times
+# are in seconds), giving the lock one hour to remain visible first.
 exec --no-startup-id xset s 7200 7200
-exec --no-startup-id xset -dpms
+exec --no-startup-id xset +dpms
+exec --no-startup-id xset dpms 10800 10800 10800
 
 # NetworkManager is the most popular way to manage wireless networks on Linux,
 # and nm-applet is a desktop environment-independent system tray GUI for it.
@@ -86,6 +87,9 @@ for_window [class="copyq"] floating enable
 ###################################### KEYS
 # start a terminal
 bindsym $mod+Return exec "kitty --single-instance -d ~"
+
+# lock display
+bindsym Control+$mods+l exec i3lock -c 000000 -i "$HOME/.dotfiles/terminals/nord.png"
 
 # toggle border
 bindsym $mods+b border toggle 2
@@ -256,8 +260,8 @@ bar {
 	bindsym $mod+button3 bar hidden_state hide
 	position bottom
 	status_command i3status
-	font pango:Alegreya Sans 15
-	tray_padding 2px
+	font pango:Alegreya Sans 16
+	tray_padding 4px
 	separator_symbol "⸾"
 	workspace_min_width 50
 	padding 0px 5px 2px 5px

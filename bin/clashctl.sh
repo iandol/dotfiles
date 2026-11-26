@@ -1261,6 +1261,20 @@ print(f"\n{reach}/{len(rows)} reachable")
 PY
 }
 
+# Probe the delay of a proxy/group's CURRENT selection.  Prints the delay in
+# ms on success; returns non-zero when the selection cannot reach the URL.
+_probe_delay() { # name url [timeout_ms]
+    local name="$1" url="$2" timeout="${3:-$DELAY_TIMEOUT}" delay
+    local enc_n enc_u
+    enc_n=$(_urlencode "$name")
+    enc_u=$(_urlencode "$url")
+    _api GET "/proxies/$enc_n/delay?url=$enc_u&timeout=$timeout" "" $(( timeout / 1000 + 8 )) || return 1
+    delay=$(printf '%s' "$API_BODY" | _json_path delay)
+    [[ "$delay" =~ ^[0-9]+$ ]] || return 1
+    (( delay > 0 )) || return 1
+    printf '%s' "$delay"
+}
+
 cmd_switch_auto() {
     _require_api
     local all=0 dry=0 group_filter=""
@@ -1274,96 +1288,325 @@ cmd_switch_auto() {
         esac
     done
 
-    local groups prox_file="$_tmpdir/auto-proxies.json"
+    case "$group_filter" in
+        *[Rr]eject*|*直连*)
+            die "refusing to auto-switch policy group '$group_filter' (DIRECT/REJECT bypass the rules)"
+            ;;
+    esac
+
+    local prox_file="$_tmpdir/auto-proxies.json"
+    local rules_file="$_tmpdir/auto-rules.json"
     _api_json /proxies > "$prox_file" || { _api_error; return 1; }
-    groups=$(PROXIES_FILE="$prox_file" ALL="$all" FILTER="$group_filter" "$PY" - <<'PY'
-import json, os
+    _api_json /rules > "$rules_file" || printf '{"rules":[]}' > "$rules_file"
+
+    local groups catch_all
+    groups=$(PROXIES_FILE="$prox_file" RULES_FILE="$rules_file" ALL="$all" FILTER="$group_filter" "$PY" - <<'PY'
+import json, os, re
+
 with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
-    d = json.load(f).get("proxies", {})
-out = []
-for n, p in d.items():
-    t = p.get("type")
-    if t not in ("Selector", "URLTest", "Fallback"):
-        continue
-    if t != "Selector" and os.environ.get("ALL") != "1":
-        continue
-    if os.environ.get("ALL") != "1" and n == "GLOBAL":
-        continue
-    if os.environ.get("FILTER") and os.environ["FILTER"] != n:
-        continue
-    out.append(n)
-print("\n".join(out))
+    proxies = json.load(f).get("proxies", {})
+try:
+    with open(os.environ["RULES_FILE"], encoding="utf-8") as f:
+        rules = json.load(f).get("rules", [])
+except Exception:
+    rules = []
+
+BLOCK_NAMES = {"DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "DNS"}
+BLOCK_TYPES = {"Direct", "Reject", "RejectDrop", "Pass", "Compatible", "Dns"}
+GROUP_TYPES = {"Selector", "URLTest", "Fallback", "LoadBalance", "Relay"}
+
+def resolves_direct(name, depth=0):
+    if depth > 8:
+        return False
+    p = proxies.get(name)
+    if not p:
+        return True
+    t = p.get("type", "")
+    if name.upper() in BLOCK_NAMES or t in BLOCK_TYPES:
+        return True
+    if t in GROUP_TYPES:
+        now = p.get("now")
+        if not now or now == name:
+            return not now
+        return resolves_direct(now, depth + 1)
+    return False
+
+def policy_group(name, p):
+    # Groups that exist to bypass or block traffic must never be auto-switched.
+    if re.search(r"reject|直连|direct", name, re.I):
+        return True
+    members = p.get("all") or []
+    if not members:
+        return True
+    return resolves_direct(members[0])
+
+filt = os.environ.get("FILTER") or ""
+catch_all = ""
+for r in reversed(rules):
+    if r.get("type") in ("Match", "Final"):
+        catch_all = r.get("proxy") or ""
+        break
+
+if filt:
+    targets = [filt] if filt in proxies else []
+elif os.environ.get("ALL") == "1":
+    targets = [n for n, p in proxies.items()
+               if p.get("type") in ("Selector", "URLTest", "Fallback")
+               and n != "GLOBAL" and not policy_group(n, p)]
+else:
+    if catch_all and catch_all in proxies:
+        targets = [catch_all]
+    else:
+        targets = [n for n, p in proxies.items()
+                   if p.get("type") == "Selector"
+                   and ("漏网之鱼" in n or "节点选择" in n)][:1]
+
+print("\n".join(targets))
 PY
 )
     if [[ -z "$groups" ]]; then
-        warn "no switchable groups found"
+        warn "no switchable group found (no MATCH rule? use --group or --all)"
         return 1
     fi
+    catch_all=$(PROXIES_FILE="$prox_file" RULES_FILE="$rules_file" "$PY" - <<'PY'
+import json, os
+try:
+    with open(os.environ["RULES_FILE"], encoding="utf-8") as f:
+        rules = json.load(f).get("rules", [])
+except Exception:
+    rules = []
+for r in reversed(rules):
+    if r.get("type") in ("Match", "Final"):
+        print(r.get("proxy") or "")
+        break
+PY
+)
 
-    say "Delay-testing groups against $DELAY_URL"
-    say ""
-
-    local overall_best=999999 overall_node="" overall_group="" failed=0
+    local overall_best=999999 overall_node="" overall_group="" overall_verified=0 failed=0
     local enc_u
     enc_u=$(_urlencode "$DELAY_URL")
+    local verify_url="${VERIFY_URL:-https://www.google.com/generate_204}"
+
+    say "Delay-testing against $DELAY_URL"
+    say ""
 
     while IFS= read -r group; do
         [[ -n "$group" ]] || continue
-        local enc_g results best best_node best_delay now max_wait
+        local enc_g delay_file max_wait now now_desc label
         enc_g=$(_urlencode "$group")
-        max_wait=$(( DELAY_TIMEOUT / 1000 * 2 + 8 ))
+        delay_file="$_tmpdir/auto-delay.json"
+        max_wait=$(( DELAY_TIMEOUT / 1000 * 6 + 20 ))
+        label="$group"
+        if [[ "$group" == "$catch_all" ]]; then label="$group (catch-all)"; fi
 
         if ! _api GET "/group/$enc_g/delay?url=$enc_u&timeout=$DELAY_TIMEOUT" "" "$max_wait"; then
-            warn "$group: delay test failed (HTTP ${API_CODE:-?})"
+            warn "$label: delay test failed (HTTP ${API_CODE:-?})"
             failed=1
             continue
         fi
-        results="$API_BODY"
+        printf '%s' "$API_BODY" > "$delay_file"
 
-        best=$(RESULTS="$results" "$PY" - <<'PY'
-import json, os
-d = json.loads(os.environ["RESULTS"] or "{}")
-best = None
-for name, val in (d.items() if isinstance(d, dict) else []):
+        local -a cands=()
+        mapfile -t cands < <(PROXIES_FILE="$prox_file" GROUP="$group" DELAY_FILE="$delay_file" "$PY" - <<'PY'
+import json, os, re
+
+with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
+    proxies = json.load(f).get("proxies", {})
+with open(os.environ["DELAY_FILE"], encoding="utf-8") as f:
+    delays = json.load(f)
+
+BLOCK_NAMES = {"DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "DNS"}
+BLOCK_TYPES = {"Direct", "Reject", "RejectDrop", "Pass", "Compatible", "Dns"}
+GROUP_TYPES = {"Selector", "URLTest", "Fallback", "LoadBalance", "Relay"}
+INFO_RE = re.compile(r"剩余流量|距离下次|套餐到期|官网|expire|traffic|reset", re.I)
+
+def resolves_direct(name, depth=0):
+    if depth > 8:
+        return False
+    p = proxies.get(name)
+    if not p:
+        return True
+    t = p.get("type", "")
+    if name.upper() in BLOCK_NAMES or t in BLOCK_TYPES:
+        return True
+    if t in GROUP_TYPES:
+        now = p.get("now")
+        if not now or now == name:
+            return not now
+        return resolves_direct(now, depth + 1)
+    return False
+
+def usable(name):
+    p = proxies.get(name)
+    if not p:
+        return False
+    t = p.get("type", "")
+    if name.upper() in BLOCK_NAMES or t in BLOCK_TYPES:
+        return False
+    if INFO_RE.search(name):
+        return False
+    if t not in GROUP_TYPES and not p.get("server"):
+        return False
+    if resolves_direct(name):
+        return False
+    return True
+
+rows = []
+for name, val in (delays.items() if isinstance(delays, dict) else []):
     delay = val if isinstance(val, (int, float)) else (val or {}).get("delay", -1)
-    if delay and delay > 0 and (best is None or delay < best[1]):
-        best = (name, delay)
-print(f"{best[0]}\t{best[1]}" if best else "")
+    if not delay or delay <= 0:
+        continue
+    if not usable(name):
+        continue
+    rows.append((delay, name))
+rows.sort()
+for delay, name in rows:
+    print(f"{name}\t{delay}")
 PY
 )
-        if [[ -z "$best" ]]; then
-            warn "$group: all nodes timed out"
+
+        now=$(_api_json "/proxies/$enc_g" | _json_path now || true)
+        now_desc="${now:-(none)}"
+
+        if [[ ${#cands[@]} -eq 0 ]]; then
+            warn "$label: no reachable non-DIRECT/REJECT candidate"
             failed=1
             continue
         fi
-        best_node=${best%%$'\t'*}
-        best_delay=${best##*$'\t'}
 
-        now=$(_api_json "/proxies/$enc_g" | _json_path now || true)
-        if (( best_delay < overall_best )); then
-            overall_best=$best_delay
-            overall_node=$best_node
-            overall_group=$group
+        local best_delay="${cands[0]##*$'\t'}"
+        local current_line="" current_cdelay="" margin="${SWITCH_AUTO_MARGIN:-20}" line
+        for line in "${cands[@]}"; do
+            if [[ "${line%%$'\t'*}" == "$now" ]]; then
+                current_line="$line"
+                current_cdelay="${line##*$'\t'}"
+                break
+            fi
+        done
+
+        if [[ "$dry" == 1 ]]; then
+            say "  ${CYN}${label}${R}: current ${now_desc}"
+            local n=0
+            for line in "${cands[@]}"; do
+                n=$((n+1))
+                if (( n > 5 )); then break; fi
+                say "    candidate ${line%%$'\t'*} (${line##*$'\t'} ms)"
+            done
+            if [[ -n "$current_line" ]] && (( current_cdelay <= best_delay + margin )); then
+                say "    would keep ${now} (${current_cdelay} ms; best ${best_delay} ms)"
+                if (( current_cdelay < overall_best )); then
+                    overall_best=$current_cdelay
+                    overall_node=$now
+                    overall_group=$group
+                fi
+            else
+                say "    would switch ${now_desc} -> ${cands[0]%%$'\t'*} (${best_delay} ms)"
+                if (( best_delay < overall_best )); then
+                    overall_best=$best_delay
+                    overall_node=${cands[0]%%$'\t'*}
+                    overall_group=$group
+                fi
+            fi
+            continue
         fi
 
-        if [[ "$now" == "$best_node" ]]; then
-            say "  ${CYN}${group}${R}: best ${best_node} (${best_delay} ms) — already selected"
-        elif [[ "$dry" == 1 ]]; then
-            say "  ${CYN}${group}${R}: would switch ${now:-?} -> ${best_node} (${best_delay} ms)"
-        else
-            say "  ${CYN}${group}${R}: switching ${now:-?} -> ${best_node} (${best_delay} ms)"
-            if ! _set_proxy "$group" "$best_node" >/dev/null; then
-                warn "$group: switch failed"
-                failed=1
+        say "  ${CYN}${label}${R}: current ${now_desc}"
+
+        # Stickiness: if the current selection works and is within the margin
+        # of the best candidate, keep it.  Prevents churn every watchdog run.
+        if [[ -n "$current_line" ]] && (( current_cdelay <= best_delay + margin )); then
+            if vdelay=$(_probe_delay "$group" "$verify_url" "$DELAY_TIMEOUT") \
+               || vdelay=$(_probe_delay "$group" "$DELAY_URL" "$DELAY_TIMEOUT"); then
+                say "    keeping ${now} (${current_cdelay} ms; best ${best_delay} ms within ${margin} ms, verified ${vdelay} ms)"
+                overall_verified=1
+                if (( current_cdelay < overall_best )); then
+                    overall_best=$current_cdelay
+                    overall_node=$now
+                    overall_group=$group
+                fi
+                continue
             fi
+            warn "    current ${now} is within the margin but failed verification; switching"
+        fi
+
+        local prev="$now" prev_desc="$now_desc" success=0 tried=0 cand cdelay vdelay
+        for line in "${cands[@]}"; do
+            tried=$((tried+1))
+            if (( tried > 5 )); then break; fi
+            cand=${line%%$'\t'*}
+            cdelay=${line##*$'\t'}
+
+            # Pre-flight: the candidate itself must reach Google/gstatic.
+            if ! vdelay=$(_probe_delay "$cand" "$verify_url" "$DELAY_TIMEOUT"); then
+                if ! vdelay=$(_probe_delay "$cand" "$DELAY_URL" "$DELAY_TIMEOUT"); then
+                    warn "    ${cand}: ${cdelay} ms but connectivity test failed; skipping"
+                    continue
+                fi
+            fi
+
+            if [[ "$cand" == "$prev" ]]; then
+                say "    keeping ${cand} (${vdelay} ms, verified)"
+                success=1
+                if (( vdelay < overall_best )); then
+                    overall_best=$vdelay
+                    overall_node=$cand
+                    overall_group=$group
+                    overall_verified=1
+                fi
+                break
+            fi
+
+            say "    Trying ${cand} (${cdelay} ms, probe ${vdelay} ms)..."
+            if ! _set_proxy "$group" "$cand" >/dev/null; then
+                warn "    switch to ${cand} failed; reverting"
+                if [[ -n "$prev" ]]; then _set_proxy "$group" "$prev" >/dev/null || true; fi
+                continue
+            fi
+
+            # Post-flight: the group's NEW selection must reach Google/gstatic.
+            if vdelay=$(_probe_delay "$group" "$verify_url" "$DELAY_TIMEOUT"); then
+                say "    Switching ${label}: ${prev_desc} -> ${cand} (${cdelay} ms, verified ${vdelay} ms)"
+                success=1
+                overall_verified=1
+                if (( vdelay < overall_best )); then
+                    overall_best=$vdelay
+                    overall_node=$cand
+                    overall_group=$group
+                fi
+                break
+            elif vdelay=$(_probe_delay "$group" "$DELAY_URL" "$DELAY_TIMEOUT"); then
+                say "    Switching ${label}: ${prev_desc} -> ${cand} (${cdelay} ms, verified via gstatic ${vdelay} ms)"
+                success=1
+                overall_verified=1
+                if (( vdelay < overall_best )); then
+                    overall_best=$vdelay
+                    overall_node=$cand
+                    overall_group=$group
+                fi
+                break
+            fi
+
+            warn "    ${cand}: post-switch connectivity test failed; reverting"
+            if [[ -n "$prev" ]]; then _set_proxy "$group" "$prev" >/dev/null || true; fi
+        done
+
+        if [[ "$success" != 1 ]]; then
+            warn "$label: no candidate passed connectivity validation"
+            failed=1
         fi
     done <<< "$groups"
 
     say ""
     if [[ -n "$overall_node" ]]; then
-        say "Summary: fastest ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms)"
+        if [[ "$dry" == 1 ]]; then
+            say "Summary: best ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms)"
+        elif [[ "$overall_verified" == 1 ]]; then
+            say "Summary: selected ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms, verified)"
+        else
+            say "Summary: best ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms)"
+        fi
     else
-        say "Summary: no reachable nodes"
+        say "Summary: no reachable non-DIRECT/REJECT nodes"
         return 1
     fi
     return "$failed"
@@ -1982,7 +2225,9 @@ ${B}Proxies${R}
   switch [group] [node]      Interactive group/node selector (fzf or select)
   delay <group>              Delay-test every node in a group
   switch-auto [--all] [--dry-run] [--group G]
-                             Delay-test groups and switch each to the fastest
+                             Switch the catch-all group (or --all) to the
+                             fastest candidate that passes a gstatic/Google
+                             check; never selects DIRECT/REJECT
   test [--json] [--proxy] [URL...]
                              Test connectivity (default: github + gstatic)
 
@@ -2006,7 +2251,8 @@ ${B}Other${R}
 Environment: CLASH_VERGE_DIR, CLASH_CONFIG, CLASH_SECRET, CLASH_API_SOCKET,
              CLASH_API_PORT, CLASHCTL_PYTHON, CLASH_START_TIMEOUT,
              CLASH_UPDATE_TIMEOUT, CLASH_SUB_UA, DELAY_URL, DELAY_TIMEOUT,
-             TEST_CONNECT_TIMEOUT, TEST_MAX_TIME, NO_COLOR, CLASHCTL_DEBUG
+             VERIFY_URL, SWITCH_AUTO_MARGIN, TEST_CONNECT_TIMEOUT,
+             TEST_MAX_TIME, NO_COLOR, CLASHCTL_DEBUG
 EOF
 }
 
