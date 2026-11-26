@@ -240,7 +240,13 @@ main() {
 	((DRY_RUN)) && args=(bootstrap --dry-run)
 
 	step "mise bootstrap (MISE_ENV=${MISE_ENV:-none})"
-	mise -C "${BOOTSTRAP_DIR}" "${args[@]}" || die "mise bootstrap reported errors; rerun: cd ${BOOTSTRAP_DIR} && MISE_ENV=${MISE_ENV} mise bootstrap"
+	# Run *inside* bootstrap/, not with `mise -C`: -C moves config discovery but
+	# not .miserc.toml discovery, so auto_env would be off and mise.linux.toml /
+	# mise.macos.toml silently skipped.
+	(
+		cd "${BOOTSTRAP_DIR}" || exit 1
+		mise "${args[@]}"
+	) || die "mise bootstrap reported errors; rerun: cd ${BOOTSTRAP_DIR} && MISE_ENV=${MISE_ENV} mise bootstrap"
 
 	printf '\n--->>> Done. Restart your terminal (or log out) to pick up the new shell and tools.\n'
 }

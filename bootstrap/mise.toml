@@ -5,12 +5,14 @@
 # bootstrap.sh (kept for reference as archived/bootstrap-rotz.sh).
 #
 #   ./bootstrap.sh            seed mise + clone this repo, then run bootstrap
-#   mise -C ~/.dotfiles/bootstrap bootstrap          apply by hand
-#   mise -C ~/.dotfiles/bootstrap bootstrap -n       preview
-#   mise -C ~/.dotfiles/bootstrap bootstrap status   show drift
+#   cd ~/.dotfiles/bootstrap && mise bootstrap       apply by hand
+#   cd ~/.dotfiles/bootstrap && mise bootstrap -n    preview
+#   cd ~/.dotfiles/bootstrap && mise bootstrap status  show drift
 #
 # Layout (everything lives in this directory so the repo root stays tidy;
-# mise only reads a project config from the directory it runs in)
+# mise only reads a project config from the directory it runs in, and `cd`
+# there rather than `mise -C`: -C does not relocate .miserc.toml, so auto_env
+# would be off and the platform file would not load)
 #   mise.toml           shared by every machine (this file)
 #   mise.linux.toml     Linux dotfiles + apt packages   (auto_env)
 #   mise.macos.toml     macOS dotfiles, brew taps/casks (auto_env)

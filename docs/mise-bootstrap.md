@@ -7,7 +7,7 @@ now declare almost all of it, so the script is a thin seed (~200 lines) around
 one command:
 
 ```bash
-mise -C ~/.dotfiles/bootstrap bootstrap
+cd ~/.dotfiles/bootstrap && mise bootstrap
 ```
 
 Everything mise applies is idempotent and inspectable:
@@ -17,9 +17,9 @@ Everything mise applies is idempotent and inspectable:
 | `./bootstrap.sh` | seed mise + Homebrew, clone/update the repo, then `mise bootstrap` |
 | `./bootstrap.sh -n` | the same without changing anything |
 | `./bootstrap.sh --gui` | macOS: also install the GUI casks (`ENV=gui`) |
-| `mise -C ~/.dotfiles/bootstrap bootstrap status` | drift for every part |
-| `mise -C ~/.dotfiles/bootstrap bootstrap --only packages` | one part only |
-| `mise -C ~/.dotfiles/bootstrap dot apply` | dotfile links only |
+| `cd ~/.dotfiles/bootstrap && mise bootstrap status` | drift for every part |
+| `cd ~/.dotfiles/bootstrap && mise bootstrap --only packages` | one part only |
+| `cd ~/.dotfiles/bootstrap && mise dot apply` | dotfile links only |
 
 ## What moved to mise
 
@@ -86,7 +86,7 @@ the *current directory* when mise runs, not a child of the repo root. There is
 no `include` directive to pull a root file in:
 
 ```bash
-mise -C ~/.dotfiles/bootstrap bootstrap      # reads bootstrap/mise*.toml
+cd ~/.dotfiles/bootstrap && mise bootstrap   # reads bootstrap/mise*.toml
 ```
 
 Consequences of the move:
@@ -100,8 +100,15 @@ Consequences of the move:
 - `.miserc.toml` moved with the configs, because `auto_env` and the environment
   files it enables are resolved from the directory mise runs in.
 
-Running mise from `~/.dotfiles` itself now finds no project config; use `-C` as
+Running mise from `~/.dotfiles` itself now finds no project config; use `cd` as
 above (or `./bootstrap.sh`).
+
+> **Do not use `mise -C ~/.dotfiles/bootstrap` for this.** `-C` relocates the
+> `mise.toml` search but not the `.miserc.toml` search, so `auto_env` stays off
+> and `mise.linux.toml` / `mise.macos.toml` are silently dropped — `mise -C
+> ~/.dotfiles/bootstrap dot status` reports 69 entries instead of 80, and
+> `bootstrap packages` would skip every Linux/macOS package. `bootstrap.sh`
+> therefore runs the command with a plain `cd`.
 
 `.miserc.toml` must sit next to the config (not inside it) because `auto_env`
 decides which config files mise discovers.
@@ -129,7 +136,7 @@ The dotfile entries were generated from the rotz `dot.yaml` files with the same
 targets and sources, so rotz's existing symlinks already satisfy them:
 
 ```bash
-mise -C ~/.dotfiles/bootstrap dot status     # 80 entries up to date
+cd ~/.dotfiles/bootstrap && mise dot status  # 80 entries up to date
 ```
 
 Nothing has to be unlinked. `mise dot apply` replaces a conflicting regular file

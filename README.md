@@ -40,18 +40,16 @@ My *favourite interactive shell* is [**_Elvish_**](https://elv.sh) — with a fa
 
 My preferred terminal is [Kitty](https://sw.kovidgoyal.net/kitty/overview/): many helpful features, cross-platform and fast. Installed with my `installKitty` `elvish`/`zsh` alias for macOS and Linux.
 
-I am currently testing mise (`curl -fsSL https://mise.run | sh`) to replace pixi.
-
 ## Main shell tools: 
 
-* [`pixi`](https://pixi.sh/latest/): cross-platform packager manager to install most core tools (see [pixi-global.toml](package-managers/pixi-global.toml) for the package list). _Note: Lua from pixi is static, which doesn't work well when remote debugging._
-* [`brew`](https://brew.sh) for packages not available in `pixi`; casks are awesome (especially for installing fonts for macOS AND Linux)! 
+* [`mise-en-place`](https://mise.jdx.dev): cross-platform packager manager to install most core tools (see [config.toml](package-managers/mise.toml) for the package list).
+* [`brew`](https://brew.sh) for a few packages not available in `mise` (note mise can bootstrap brew packages for us); casks are awesome (especially for installing fonts for macOS AND Linux)! 
 * [`x` X-Cmd 文](https://www.x-cmd.com) as an all-in-one shell helper (it is fast and a great way to discover/test new shell tools). I love that it makes everything discoverable. Note: x-cmd integrates with `brew` and `pixi` as well as offering its own packages.
 * [`yazi`](https://github.com/sxyazi/yazi) amazing tabbed and fast file manager!
 * [`starship`](https://starship.rs) for the prompt.
-* [`carapace`](https://github.com/carapace-sh/carapace-bin) awesome cross-shell command completion.  
-* [`neovim`](https://neovim.io) for most editing *in* the terminal (I use the lazy.nvim plugin manager), though my vim skills are really basic. I stick to VSCode for GUI editing (though it is sloooow on the RPi).  
-* [`tssh`](https://github.com/trzsz/trzsz-ssh) to upgrade the OpenSSH client (and `tsshd` to replace `mosh`).
+* [`carapace`](https://github.com/carapace-sh/carapace-bin) awesome cross-shell command completion (`x-cmd` also has completion, but I prefer `carapace`).  
+* [`neovim`](https://neovim.io) for most editing *in* the terminal (I use the lazy.nvim plugin manager), though my vim skills are really basic. I stick to VSCode for GUI editing (though it is sloooow on the RPi). [`sinelaw/fresh`](https://github.com/sinelaw/fresh) is a great non-modal terminal alternative to nvim.
+* [`tssh`](https://github.com/trzsz/trzsz-ssh) to upgrade the OpenSSH client (+ `tsshd` to replace `mosh`).
 * [`eza`](https://github.com/eza-community/eza) to replace/improve `ls`.
 * [`bat`](https://github.com/sharkdp/bat) to replace/improve `cat`.
 * [`zoxide`](https://github.com/ajeetdsouza/zoxide) to replace/improve `cd`.
