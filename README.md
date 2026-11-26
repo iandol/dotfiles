@@ -2,18 +2,39 @@
 
 > The main repository is: [codeberg.org/iandol/dotfiles](https://codeberg.org/iandol/dotfiles)
 
-I work on macOS / Ubuntu / Raspberry Pi OS / occasionally Windows 11 (WSL or msys2), so need to tweak my dotfiles for each. A new machine is provisioned with [`mise bootstrap`](https://mise.jdx.dev/bootstrap.html):
+## Bootstrap a new machine
 
 ```bash
-git clone https://codeberg.org/iandol/dotfiles.git ~/.dotfiles && ~/.dotfiles/bootstrap.sh
+git clone https://codeberg.org/iandol/dotfiles.git ~/.dotfiles
+~/.dotfiles/bootstrap.sh
 ```
 
-`bootstrap.sh` only seeds mise and Homebrew, then `mise bootstrap` installs the
-system packages, links the dotfiles, sets the login shell and installs the tools
-declared in `bootstrap/mise*.toml`. See [docs/mise-bootstrap.md](docs/mise-bootstrap.md)
-for what moved where. The previous [`rotz`](https://github.com/volllly/rotz)
-setup (`dot.yaml` files) is untouched and still usable through
-[archived/bootstrap-rotz.sh](archived/bootstrap-rotz.sh); [makeLinks.sh](./archived/makeLinks.sh) was my older manual solution.
+That is the whole setup. It works on **macOS, Ubuntu, Raspberry Pi OS and WSL**.
+The script installs mise and Homebrew, then `mise bootstrap` does the rest:
+system packages, dotfile links (shell configs included), zsh as login shell,
+tools, and the post-setup steps in `bootstrap/post.sh`.
+
+Useful flags:
+
+```bash
+~/.dotfiles/bootstrap.sh -n       # preview what would change, change nothing
+~/.dotfiles/bootstrap.sh --gui    # macOS: also install the GUI casks
+~/.dotfiles/bootstrap.sh --no-brew
+```
+
+On a fresh Ubuntu/RPi it installs `git`/`curl`/`build-essential` first with
+`sudo apt`; on macOS it stops and asks you to install the Xcode Command Line
+Tools if they are missing. Afterwards, log out and back in (or start a new
+terminal). Machine-specific choices such as the HiDPI `Xresources` or an
+elvish-only host go in `~/.config/mise/miserc.local.toml` — see
+[docs/mise-bootstrap.md](docs/mise-bootstrap.md).
+
+I work on macOS / Ubuntu / Raspberry Pi OS / occasionally Windows 11 (WSL or
+msys2), so need to tweak my dotfiles for each. The provisioning above replaced my
+imperative `bootstrap.sh` and my old dotfile manager [`rotz`](https://github.com/volllly/rotz):
+the `dot.yaml` files are untouched and still usable through
+[archived/bootstrap-rotz.sh](archived/bootstrap-rotz.sh), and
+[makeLinks.sh](./archived/makeLinks.sh) was my older manual solution.
 
 My *favourite interactive shell* is [**_Elvish_**](https://elv.sh) — with a fallback to `zsh`. `elvish` is a simple and elegant shell programming language, easier with far less legacy complexity and cruft compared to POSIX shells. Nice interactive features out-of-the-box. My elvish modules are here: [iandol/elvish-modules](https://github.com/iandol/elvish-modules).
 
