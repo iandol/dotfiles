@@ -1,5 +1,8 @@
 # Toml Bombadil configuration (converted from rotz).
 #
+# `mise bootstrap` (mise*.toml at the repo root) is now the primary setup path;
+# this mirror is kept for bombadil users. The link targets are unchanged.
+#
 # rotz kept its config in dot.yaml files per module; each module now has a
 # bombadil.toml imported below. rotz `global:`/top-level links live in the imported
 # `[settings.dots]` (linked by plain `bombadil link`), while rotz `linux:` /
