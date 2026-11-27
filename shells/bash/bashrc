@@ -3,7 +3,21 @@ export DF="$HOME/.dotfiles"
 export PLATFORM=$(uname -s)
 export HOMEBREW_INSTALL_CLEANUP=true
 
+# Interactive bash config: never inherit POSIX mode. x-cmd's generated
+# shortcut/slash snippets define `function @name()` and `/name()` functions
+# that the POSIX parser rejects, which floods startup with "not a valid
+# identifier" errors and breaks its advise completion.
+set +o posix
+
+# x-cmd probes the tty with `sync` when LINES/COLUMNS are unset, and on macOS
+# that is a full filesystem flush (~12 s here), dwarfing the rest of startup.
+if [[ -z ${LINES}${COLUMNS} ]] && [[ -t 0 ]] && read -r LINES COLUMNS <<< "$(stty size 2>/dev/null)"; then
+	export LINES COLUMNS
+fi
+
 [[ -d "$HOME/.pixi/bin" ]] && export PATH="$HOME/.pixi/bin":$PATH
+# mise (and therefore the starship it manages) lives here
+[[ -d "$HOME/.local/bin" ]] && export PATH="$HOME/.local/bin":$PATH
 
 if [[ -f $(which nvim) ]]; then
 	export EDITOR='nvim'
@@ -21,30 +35,43 @@ export HISTCONTROL=ignoredups
 # Make some commands not show up in history
 export HISTIGNORE="ls:ls *:cd:cd -:pwd;exit:date:* --help"
 
+# MATLAB — newest installed release wins, as in zshrc
+ul=("R2026b" "R2026a" "R2025b" "R2025a" "R2024b" "R2024a" "R2023b" "R2023a" "R2022b" "R2022a" "R2021b" "R2021a" "R2020b" "R2020a")
+
 if [[ $PLATFORM == 'Darwin' ]]; then
 	[[ -d $(/usr/libexec/java_home) ]] && export JAVA_HOME=$(/usr/libexec/java_home)
-	[[ -d $JAVA_HOME ]] && path=("${JAVA_HOME}/bin" "$path")
-	[[ -d "/Applications/MATLAB_R2026b.app/bin" ]] && export PATH="/Applications/MATLAB_R2025a.app/bin:$PATH" # matlab
-	[[ -x "/Applications/MATLAB_R2026b.app/bin/maci64/mlint" ]] && ln -sf "/Applications/MATLAB_R2026b.app/bin/maci64/mlint" ~/bin/mlint # matlab
+	[[ -d $JAVA_HOME ]] && export PATH="$JAVA_HOME/bin:$PATH"
+	for x in "${ul[@]}"; do
+		if [[ -d "/Applications/MATLAB_${x}.app/bin" ]]; then
+			export PATH="/Applications/MATLAB_${x}.app/bin:$PATH" # matlab
+			export MATLAB_EXECUTABLE="/Applications/MATLAB_${x}.app/bin/matlab" # matlab
+			ln -sf "/Applications/MATLAB_${x}.app/bin/maci64/mlint" ~/bin/mlint # mlint
+			break
+		fi
+	done
 	#-------------------------------Bootstrap homebrew[s]
 	[[ -f /usr/local/bin/brew ]] && [[ "$(arch)" == "i386" ]] && eval "$(/usr/local/bin/brew shellenv)"
 	[[ -d /opt/homebrew ]] && [[ "$(arch)" == "arm64" ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
 else
-	if [[ -d "/usr/local/MATLAB/R2026b/bin" ]]; then
-		export PATH="/usr/local/MATLAB/R2026b/bin:$PATH" # matlab
-		export MATLAB_EXECUTABLE="/usr/local/MATLAB/R2026b/bin" # matlab
-		ln -sf "/usr/local/MATLAB/R2026b/bin/glnxa64/mlint" ~/bin/ # mlint
-	fi
+	for x in "${ul[@]}"; do
+		if [[ -d "/usr/local/MATLAB/${x}/bin" ]]; then
+			export PATH="/usr/local/MATLAB/${x}/bin:$PATH" # matlab
+			export MATLAB_EXECUTABLE="/usr/local/MATLAB/${x}/bin/matlab" # matlab
+			ln -sf "/usr/local/MATLAB/${x}/bin/glnxa64/mlint" ~/bin/mlint &> /dev/null # mlint
+			break
+		fi
+	done
 	[[ -d "/usr/lib/jvm/java-21-openjdk-amd64/bin/" ]] && export JAVA_HOME="/usr/lib/jvm/java-21-openjdk-amd64/" # Linux Java
 	[[ -d "/usr/lib/jvm/java-21-openjdk-amd64/bin/" ]] && export PATH="${JAVA_HOME}bin:$PATH" # Linux JDK
 	[[ -d "/home/linuxbrew/" ]] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 fi
 
 #------------------------------------PATHS/ENVS ETC.
-[[ -f $(which starship) ]] && eval "$(starship init bash)"
 [[ -f $(which pixi) ]] && eval "$(pixi completion --shell bash)"
 [[ -f $(which mc) ]] && complete -C /usr/local/bin/mc mc
 [[ -x $(which mise) ]] && eval "$(mise activate bash)"
+# starship comes from mise, so initialise it after `mise activate`
+[[ -f $(which starship) ]] && eval "$(starship init bash)"
 [[ -f "$DF/shells/aliases" ]] && source "$DF/shells/aliases"
 [ ! -f "$HOME/.x-cmd.root/X" ] || . "$HOME/.x-cmd.root/X" # boot up x-cmd.
 

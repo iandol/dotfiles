@@ -1,0 +1,64 @@
+# Spaceman configuration.
+version = 1
+
+[[rules]]
+bundle_id = "com.apple.finder"
+action = "float"
+
+[[rules]]
+bundle_id = "net.kovidgoyal.kitty"
+action = "route"
+workspace = 1
+
+[[rules]]
+bundle_id = "com.vivaldi.Vivaldi"
+action = "route"
+workspace = 7
+
+[[rules]]
+bundle_id = "com.sonnysoftware.bookends2"
+action = "route"
+workspace = 6
+
+[[rules]]
+bundle_id = "io.github.clash-verge-rev.clash-verge-rev"
+action = "float"
+
+[[rules]]
+bundle_id = "com.apple.Music"
+action = "float"
+
+[[rules]]
+bundle_id = "com.bitwarden.desktop"
+action = "route"
+workspace = 8
+
+[settings]
+mouse_follows_focus = "window"
+update_channel = "dev"
+
+[settings.gaps]
+inner = 4
+top = 4
+bottom = 4
+left = 4
+right = 4
+
+[[workspaces]]
+workspace = 6
+monitor = "main"
+
+[shortcuts.bindings]
+"alt+shift+." = "float"
+"alt+shift+space" = "none"
+"alt+shift+/" = "layout"
+"alt+/" = "none"
+"alt+shift+r" = "retile"
+"alt+shift+b" = "balance"
+
+[labs]
+scratchpad = true
+recent_focus = true
+float_follows_display = true
+menu_bar_icon_style = true
+activity = true

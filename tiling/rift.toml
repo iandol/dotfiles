@@ -84,14 +84,14 @@ mode = "traditional"
 # How much of each stacked window sticks out (in pixels)
 # Set to 0.0 to have them directly on top of each other.
 # Recommended: 30-50 for clear edges while keeping focus visible.
-stack_offset = 40.0
+stack_offset = 30.0
 
 # Default stacking orientation when creating a new stack.
 # Options:
 # - "perpendicular" (default): choose the perpendicular orientation to the parent layout
 # - "same": use the same orientation as the parent layout
 # - "horizontal"/"vertical": force a specific orientation
-default_orientation = "perpendicular"
+default_orientation = "horizontal"
 
 [settings.layout.gaps]
 # Gap configuration
@@ -104,9 +104,9 @@ default_orientation = "perpendicular"
 
 [settings.layout.gaps.outer]
 top = 3
-left = 1
+left = 3.0
 bottom = 3
-right = 1
+right = 3.0
 
 [settings.layout.gaps.inner]
 horizontal = 3
@@ -130,12 +130,15 @@ enabled = true
 # tends to take up too much room in the menubar and then is auto hidden by macos
 show_empty = false
 # choose between drawing every workspace or only the active workspace
-mode = "all"
+mode = "active"
 # when showing workspaces as labels ("index" or "name"), choose which label to render
 active_label = "index"
 # when displaying workspaces, choose whether to draw the layout preview or a set of labels
 # options are "layout" or "label"
-display_style = "layout"
+display_style = "label"
+current_display_only = false
+show_fullscreen_indicator = true
+show_binding_mode = true
 
 [settings.ui.stack_line]
 # experimental stack line indicator (defaults to off)
@@ -288,19 +291,24 @@ app_rules = [
 	{ app_id = "com.apple.Spotlight", floating = true },
 	{ app_id = "com.binarynights.ForkLift", floating = true },
 	{ app_id = "com.apple.systempreferences", floating = true },
-	{ app_id = "com.apple.Music", workspace = 8, floating = true },
+	{ app_id = "com.apple.Music", workspace = 7, floating = true },
 	{ app_id = "com.apple.FaceTime", floating = true },
 	{ app_id = "net.pornel.ImageOptim", floating = true },
-	{ app_name = "Clash Verge", workspace = 8, floating = true },
-	{ app_id = "com.bitwarden.desktop", workspace = 8, floating = true },
-	{ app_id = "com.hegenberg.BetterTouchTool'", floating = true },
-	{ app_id = "com.apple.finder", workspace = 9 },
-	{ app_id = "net.kovidgoyal.kitty", workspace = 1 },
-	{ app_id = "com.vivaldi.Vivaldi", workspace = 7 },
-	{ app_id = "io.mpv", workspace = 8 },
-	{ app_id = "com.brave.Browser", workspace = 7 },
-	{ app_id = "com.microsoft.edgemac", workspace = 7 }
+	{ app_name = "Clash Verge", workspace = 7, floating = true },
+	{ app_id = "com.bitwarden.desktop", workspace = 7, floating = true },
+	{ app_id = "com.hegenberg.BetterTouchTool", floating = true, focus = false },
+	{ app_id = "com.apple.finder", floating = true },
+	{ app_id = "net.kovidgoyal.kitty", workspace = 0 },
+	{ app_id = "com.vivaldi.Vivaldi", workspace = 6 },
+	{ app_id = "io.mpv", workspace = 7 }
 ]
+workspace_rules = [
+	{ display = "37D8832A-2D66-02CA-B9F7-8F30A301B230", workspace = "A" },
+	{ display = "37D8832A-2D66-02CA-B9F7-8F30A301B230", workspace = "S" },
+	{ display = "37D8832A-2D66-02CA-B9F7-8F30A301B230", workspace = "D" },
+	{ display = "left", workspace = "1" }
+]
+prevent_wrapping = false
 
 # Modifier combinations that can be reused in key bindings
 # Define common modifier combinations sto avoid repetition.
@@ -379,11 +387,10 @@ Mod = "Alt + Shift"
 "Mod + Down" = { join_window = "down" }
 
 "Mod + Comma" = "toggle_stack"
-"Mod + Period" = "toggle_window_floating"
+"Mod + Period" = { toggle_window_floating = { center = false, size = "smart" } }
 "Mod + Slash" = "toggle_orientation"
 "Alt + Ctrl + E" = "unjoin_windows"
 
-"Mod + Space" = "toggle_window_floating"
 "Alt + F" = "toggle_fullscreen"
 #"Mod + F" = "toggle_fullscreen_within_gaps"
 "Mod + Ctrl + Space" = "toggle_focus_floating" # briefly bring focus to floating window
@@ -406,7 +413,7 @@ Mod = "Alt + Shift"
 # this will show the mission control view shown in the readme
 "Mod + N" = "show_mission_control_all"
 
-"Mod + D" = "debug" # prints layout tree
+# "Mod + D" = "debug" # prints layout tree
 
 "Alt + Ctrl + S" = "serialize"
 "Alt + Ctrl + Q" = "save_and_exit"

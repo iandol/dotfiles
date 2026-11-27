@@ -122,7 +122,11 @@ cargo-binstall = "latest"
 
 [tasks.relink]
 description = "Run mise-en-place relink"
-run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status && cd $OD"
+run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status --verbose && cd $OD"
+
+[tasks.bootstrap]
+description = "Run mise-en-place full bootstrap"
+run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --update --force-dotfiles -y && cd $OD"
 
 [tasks.elv-cache-clean]
 description = "Clean the elvish eval cache"

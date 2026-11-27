@@ -10,7 +10,7 @@
 #   packages, dotfile links, login shell, shell activation, directories
 #
 # Kept here:
-#   git configuration, zsh plugin manager, rbenv default gems, x-cmd,
+#   git configuration, zsh plugin manager, x-cmd,
 #   diff-so-fancy fatpack, Flatpak remote + apps, macOS Finder flag
 
 set -uo pipefail
@@ -143,24 +143,6 @@ setup_zsh() {
 }
 
 # ---------------------------------------------------------------------------
-# Ruby — replaces setup_rbenv()
-# ---------------------------------------------------------------------------
-setup_rbenv() {
-	have rbenv || return 0
-	local rbenv_root plugin gems
-	rbenv_root="$(rbenv root)"
-	plugin="${rbenv_root}/plugins/rbenv-default-gems"
-	gems="${DOTFILES}/package-managers/default-gems"
-	[[ -f "${gems}" ]] || return 0
-	if [[ ! -d "${plugin}/.git" ]]; then
-		step "Installing rbenv-default-gems"
-		git clone --depth 1 https://github.com/rbenv/rbenv-default-gems.git "${plugin}" ||
-			warn "Could not install rbenv-default-gems"
-	fi
-	[[ -d "${plugin}/.git" ]] && ln -sfn "${gems}" "${rbenv_root}/default-gems"
-}
-
-# ---------------------------------------------------------------------------
 # x-cmd — not in the mise registry; a self-updating shell framework
 # ---------------------------------------------------------------------------
 install_xcmd() {
@@ -243,6 +225,7 @@ setup_flatpak() {
 			warn "Could not install ${app} via flatpak"
 	done
 }
+
 
 # ---------------------------------------------------------------------------
 # macOS — replaces setup_macos()'s chflags (Xcode CLT is checked by bootstrap.sh)

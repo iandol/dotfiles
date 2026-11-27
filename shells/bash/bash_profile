@@ -4,5 +4,9 @@
 
 # Added by LM Studio CLI tool (lms)
 export PATH="$PATH:/Users/ian/.cache/lm-studio/bin"
+
+# Interactive login shells get the rest of the config (prompt, aliases, x-cmd);
+# non-interactive login shells stay quiet.
+[[ $- == *i* ]] && [[ -f "$HOME/.bashrc" ]] && source "$HOME/.bashrc"
 # Added by x-cmd
 [ ! -f "$HOME/.x-cmd.root/X" ] || . "$HOME/.x-cmd.root/X" # boot up x-cmd.

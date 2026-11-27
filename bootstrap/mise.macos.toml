@@ -28,6 +28,7 @@
 # --- window managers / bar --------------------------------------------------
 "~/.config/aerospace/aerospace.toml" = "~/.dotfiles/tiling/aerospace.toml"
 "~/.config/aerospace/scratchpad.sh" = "~/.dotfiles/tiling/scratchpad.sh"
+"~/Library/Application Support/spaceman/config.toml" = "~/.dotfiles/tiling/spaceman.toml"
 "~/.config/rift/config.toml" = "~/.dotfiles/tiling/rift.toml"
 "~/.config/paneru/paneru.toml" = "~/.dotfiles/tiling/paneru.toml"
 "~/.config/sketchybar/sketchybarrc" = "~/.dotfiles/tiling/sketchybarrc"
@@ -52,10 +53,8 @@ homebrew_metadata = true
 "brew:bat" = "latest"
 "brew:p7zip" = "latest"
 "brew:fzf" = "latest"
-"brew:ruby-build" = "latest"
 "brew:zsh" = "latest"
 "brew:neovim" = "latest"
-"brew:figlet" = "latest"
 "brew:prettyping" = "latest"
 "brew:ansiweather" = "latest"
 "brew:media-info" = "latest"
@@ -68,11 +67,6 @@ homebrew_metadata = true
 "brew:exodriver" = "latest"
 "brew:yt-dlp" = "latest"
 "brew:carapace" = "latest"
-# v2raya lives in its own tap; the fully-qualified name makes mise read
-# https://github.com/v2raya/homebrew-v2raya directly.
-"brew:v2raya/v2raya/v2raya" = "latest"
-# mpv and r are formulae, not casks (the old script passed them to --cask and
-# failed silently).
 "brew:mpv" = "latest"
 "brew:r" = "latest"
 
@@ -87,8 +81,8 @@ homebrew_metadata = true
 "brew-cask:font-stix" = "latest"
 "brew-cask:font-alegreya" = "latest"
 "brew-cask:font-alegreya-sans" = "latest"
-"brew-cask:iandol/adobe-fonts/font-source-sans" = "latest"
-"brew-cask:iandol/adobe-fonts/font-source-serif" = "latest"
+"brew-cask:font-manrope" = "latest"
+"brew-cask:font-montserrat" = "latest"
 
 # --- clash GUI --------------------------------------------------------------
 "brew-cask:clash-verge-rev" = "latest"
@@ -96,6 +90,7 @@ homebrew_metadata = true
 # --- GUI applications (opt-in: ./bootstrap.sh --gui selects ENV=gui) --------
 # The old script asked "Install GUI applications (casks)?"; the `gui`
 # environment is the declarative equivalent.
+"brew-cask:aerospace" = { env = "gui" }
 "brew-cask:alfred" = { env = "gui" }
 "brew-cask:blackhole-2ch" = { env = "gui" }
 "brew-cask:bettertouchtool" = { env = "gui" }
@@ -105,6 +100,7 @@ homebrew_metadata = true
 "brew-cask:calibre" = { env = "gui" }
 "brew-cask:daisydisk" = { env = "gui" }
 "brew-cask:deckset" = { env = "gui" }
+"brew-cask:drawio" = { env = "gui" }
 "brew-cask:draw-things" = { env = "gui" }
 "brew-cask:ff-works" = { env = "gui" }
 "brew-cask:forklift" = { env = "gui" }
@@ -116,9 +112,11 @@ homebrew_metadata = true
 "brew-cask:kitty" = { env = "gui" }
 "brew-cask:knockknock" = { env = "gui" }
 "brew-cask:launchcontrol" = { env = "gui" }
+"brew-cask:libreoffice" = { env = "gui" }
 "brew-cask:nomachine" = { env = "gui" }
 "brew-cask:prince" = { env = "gui" }
 "brew-cask:proxyman" = { env = "gui" }
+"brew-cask:qlmarkdown" = { env = "gui" }
 "brew-cask:scrivener" = { env = "gui" }
 "brew-cask:suspicious-package" = { env = "gui" }
 "brew-cask:syntax-highlight" = { env = "gui" }

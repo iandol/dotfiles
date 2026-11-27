@@ -54,14 +54,6 @@ bindkey              '^I' menu-select
 bindkey "$terminfo[kcbt]" menu-select
 zstyle ':autocomplete:*' add-semicolon no
 
-#=============================================== -- STARSHIP
-if [[ -f $(which starship) ]]; then
-	znap eval starship 'starship init zsh --print-full-init'
-else
-	autoload -Uz promptinit; promptinit; prompt fire
-	znap prompt
-fi
-
 #=============================================== -- PATHS/ENVS ETC.
 ([[ -x $(which brew) ]] && [[ -d "$(brew --prefix)/share/zsh/site-functions/" ]]) && fpath=("$(brew --prefix)/share/zsh/site-functions/" $fpath)
 
@@ -131,6 +123,19 @@ export ___X_CMD_LANG="en"
 [[ -x $(which rotz) ]] && eval "$(rotz completions zsh)"
 [[ -x $(which herdr) ]] && eval "$(herdr completion zsh)"
 [[ -x $(which mise) ]] && eval "$(mise activate zsh)"
+
+#=============================================== -- STARSHIP
+# After `mise activate`: starship comes from mise, so it is not on PATH before
+# this point. Do not cache the init output — znap eval bakes the binary's
+# absolute path into the cache, and a cache from an older install leaves
+# PROMPT pointing at a binary that no longer exists.
+if (( $+commands[starship] )); then
+	eval "$(starship init zsh --print-full-init)"
+else
+	autoload -Uz promptinit; promptinit; prompt fire
+	znap prompt
+fi
+
 [[ -x $(which mc) ]] && autoload -U +X bashcompinit && bashcompinit && complete -o nospace -C /usr/local/bin/mc mc
 [[ -f "$DF/shells/aliases" ]] && source "$DF/shells/aliases"
 
