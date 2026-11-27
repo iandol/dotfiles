@@ -39,13 +39,14 @@ prepend_keymap = [
   { on = ["g", "s", "4" ], run  = "cd sftp://cog5", desc = "Go to cog5" },
   { on = ["g", "s", "5" ], run  = "cd rclone://nas-smb", desc = "Go to NAS (SMB via rclone)" },
   { on = ["R", "a"], run = "plugin sudo -- create", desc = "sudo create" },
+  { on = ["R", "d"], run = "plugin sudo -- remove", desc = "sudo trash" },
   { on = ["R", "D"], run = "plugin sudo -- remove --permanently", desc = "sudo delete" },
   { on = ["R", "r"], run = "plugin sudo -- rename", desc = "sudo rename" },
   { on = ["R", "p"], run = "plugin sudo -- paste", desc = "sudo paste" },
   { on = ["R", "P"], run = "plugin sudo -- paste --force", desc = "sudo paste force" },
   { on = ["R", "l"], run = "plugin sudo -- link", desc = "sudo link" },
-  { on = ["R", "r"], run = "plugin sudo -- link --relative", desc = "sudo link relative path" },
-  { on = ["R", "L"], run = "plugin sudo -- hardlink", desc = "sudo hardlink" },
+  { on = ["R", "L"], run = "plugin sudo -- link --relative", desc = "sudo link relative path" },
+  { on = ["R", "H"], run = "plugin sudo -- hardlink", desc = "sudo hardlink" },
 ]
 
 
