@@ -20,8 +20,8 @@ hash = "3021508e0a3ad98d865fc3c3a6d1439f"
 
 [[plugin.deps]]
 use = "iandol/sudo"
-rev = "5d62b28"
-hash = "370b6f97a2008322352addbedaf7c390"
+rev = "8f7f831"
+hash = "c9fe6c5b50cb1d886b51f3f699102a31"
 
 [[plugin.deps]]
 use = "yazi-rs/plugins:mount"
@@ -45,15 +45,15 @@ hash = "c2f4f4aca257dcceafa9e3b828dbf1c9"
 
 [[plugin.deps]]
 use = "yazi-rs/plugins:rclone"
-rev = "6229767"
-hash = "6b4528de89eb3c3b5b2ecb92704e770c"
+rev = "1ef5fe0"
+hash = "bc400c5fad30db75cbc1ace5950964b5"
 
 [[flavor.deps]]
 use = "yazi-rs/flavors:catppuccin-frappe"
-rev = "1183892"
-hash = "ab7c71d442d3a9e16331ea0d95ab36a8"
+rev = "38c08d8"
+hash = "7d6e604c6f458f57e5c27d19163203c5"
 
 [[flavor.deps]]
 use = "yazi-rs/flavors:catppuccin-latte"
-rev = "1183892"
-hash = "273ee53369ccfbf7feb9b0c65e387ed8"
+rev = "38c08d8"
+hash = "f4044a93fcd86ac34f170f9f69d40a2"

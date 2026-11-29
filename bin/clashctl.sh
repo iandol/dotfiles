@@ -16,7 +16,7 @@
 
 set -Eeuo pipefail
 
-CLASHCTL_VERSION="2.0.0"
+CLASHCTL_VERSION="2.2.0"
 PROG="${0##*/}"
 
 # ── output helpers ────────────────────────────────────────────────────────────
@@ -58,6 +58,12 @@ PROFILES_DIR="$DATA_DIR/profiles"
 SUB_UA="${CLASH_SUB_UA:-clash-verge/v2.5.10}"
 DELAY_URL="${DELAY_URL:-https://www.gstatic.com/generate_204}"
 DELAY_TIMEOUT="${DELAY_TIMEOUT:-5000}"
+# Real-path targets that switch-auto must actually fetch before it may call a
+# switch verified (same hosts `test` uses by default).
+SWITCH_AUTO_VERIFY_URLS=(
+    "${SWITCH_AUTO_VERIFY_URL_1:-https://www.gstatic.com/generate_204}"
+    "${SWITCH_AUTO_VERIFY_URL_2:-https://github.com}"
+)
 START_TIMEOUT="${CLASH_START_TIMEOUT:-40}"
 UPDATE_TIMEOUT="${CLASH_UPDATE_TIMEOUT:-180}"
 GUI_UNIT="clash-verge-gui"
@@ -1083,24 +1089,39 @@ PY
 
 # ── proxies ───────────────────────────────────────────────────────────────────
 
-cmd_proxies() {
-    _require_api
+# Numbered group table — the index space for `use <n>`, `delay <n>`,
+# `proxy list <n>` and `switch-auto --group <n>`.  Order: Selector groups first,
+# then by name.  `cmd_proxies` and `_resolve_group` must both use this one list
+# or the printed numbers stop matching what the resolver accepts.
+_group_rows() {
     local prox_file="$_tmpdir/proxies.json"
     _api_json /proxies > "$prox_file" || { _api_error; return 1; }
-
     PROXIES_FILE="$prox_file" "$PY" - <<'PY'
 import json, os
 with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
     d = json.load(f).get("proxies", {})
 groups = [(n, p) for n, p in d.items()
           if p.get("type") in ("Selector", "URLTest", "Fallback", "LoadBalance")]
-if not groups:
-    print("No proxy groups found.")
-    raise SystemExit(0)
 groups.sort(key=lambda x: (x[1].get("type") != "Selector", x[0]))
-print(f"{'GROUP':<24} {'TYPE':<9} {'NOW':<34} NODES")
-for n, p in groups:
-    print(f"{n[:24]:<24} {p.get('type',''):<9} {str(p.get('now',''))[:34]:<34} {len(p.get('all',[]))}")
+for i, (n, p) in enumerate(groups, 1):
+    print(f"{i}\t{n}\t{p.get('type', '')}\t{p.get('now', '')}\t{len(p.get('all', []))}")
+PY
+}
+
+cmd_proxies() {
+    _require_api
+    local rows
+    rows=$(_group_rows) || return 1
+    if [[ -z "$rows" ]]; then
+        say "No proxy groups found."
+        return 0
+    fi
+    ROWS="$rows" "$PY" - <<'PY'
+import os
+rows = [l.split("\t") for l in os.environ["ROWS"].splitlines() if l]
+print(f"{'#':>3}  {'GROUP':<24} {'TYPE':<9} {'NOW':<34} NODES")
+for idx, name, typ, now, n in rows:
+    print(f"{idx:>3}  {name[:24]:<24} {typ:<9} {now[:34]:<34} {n}")
 PY
 }
 
@@ -1109,14 +1130,15 @@ _proxy_list_group() {
     if [[ -z "$group" ]]; then
         cmd_proxies
         say ""
-        info "usage: $PROG proxy list <group>"
+        info "usage: $PROG proxy list <group|#>   (then: $PROG use <group#> <node#>)"
         return 0
     fi
     _require_api
+    group=$(_resolve_group "$group") || die "no such group index: $1   (see: $PROG proxies)"
     prox_file="$_tmpdir/group-proxies.json"
     _api_json /proxies > "$prox_file" || { _api_error; return 1; }
     PROXIES_FILE="$prox_file" GROUP="$group" "$PY" - <<'PY'
-import json, os, sys
+import json, os, re, sys
 with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
     d = json.load(f).get("proxies", {})
 g = d.get(os.environ["GROUP"])
@@ -1126,14 +1148,71 @@ if not g:
 now = g.get("now", "")
 print(f"{g.get('name')} ({g.get('type')}) -> {now}")
 print()
-print(f"{'':2} {'NODE':<46} {'TYPE':<10} {'DELAY':>8}")
-for name in g.get("all", []):
+print(f"{'#':>3} {'':2} {'NODE':<44} {'TYPE':<10} {'DELAY':>8}")
+for i, name in enumerate(g.get("all", []), 1):
     p = d.get(name, {})
     hist = p.get("history") or []
     delay = hist[-1].get("delay") if hist else None
     ds = f"{delay} ms" if delay and delay > 0 else "-"
     mark = "*" if name == now else " "
-    print(f"{mark:2} {name[:46]:<46} {p.get('type','?'):<10} {ds:>8}")
+    typ = p.get("type", "?")
+    if re.search(r"剩余流量|距离下次|套餐到期|官网|expire|traffic|reset", name, re.I):
+        typ = "info"
+    print(f"{i:>3} {mark:2} {name[:44]:<44} {typ:<10} {ds:>8}")
+PY
+}
+
+# Resolve a group given either its name or the index printed by `proxies`.
+_resolve_group() { # spec
+    local spec="$1" rows
+    [[ -n "$spec" ]] || return 1
+    rows=$(_group_rows) || return 1
+    GROUP_ROWS="$rows" SPEC="$spec" "$PY" - <<'PY'
+import os
+rows = [l.split("\t") for l in os.environ["GROUP_ROWS"].splitlines() if l]
+spec = os.environ["SPEC"]
+if spec in [r[1] for r in rows]:      # an exact name always wins over a number
+    print(spec)
+    raise SystemExit(0)
+if spec.isdigit():
+    i = int(spec)
+    if 1 <= i <= len(rows):
+        print(rows[i - 1][1])
+        raise SystemExit(0)
+    raise SystemExit(1)               # out of range
+print(spec)                           # not a number: pass through as a name
+PY
+}
+
+# Resolve a node in GROUP by name or by its index in the group's member list —
+# the same numbering `proxy list GROUP` prints.
+_resolve_member() { # group spec
+    local group="$1" spec="$2" js
+    [[ -n "$group" && -n "$spec" ]] || return 1
+    js=$(_api_json "/proxies/$(_urlencode "$group")") || return 1
+    MEMBERS="$js" SPEC="$spec" "$PY" - <<'PY'
+import json, os, re, sys
+
+INFO_RE = re.compile(r"剩余流量|距离下次|套餐到期|官网|expire|traffic|reset", re.I)
+members = json.loads(os.environ["MEMBERS"]).get("all") or []
+spec = os.environ["SPEC"]
+if spec in members:                   # an exact name always wins over a number
+    chosen = spec
+elif spec.isdigit():
+    i = int(spec)
+    if not (1 <= i <= len(members)):
+        raise SystemExit(1)
+    chosen = members[i - 1]
+else:
+    print(spec)                       # not a number: pass through as a name
+    raise SystemExit(0)
+
+# "剩余流量：…" and friends are group members for display only; selecting one
+# points the group at a non-node and silently breaks it.
+if INFO_RE.search(chosen):
+    print(f"{chosen} is a subscription-info entry, not a selectable node", file=sys.stderr)
+    raise SystemExit(2)
+print(chosen)
 PY
 }
 
@@ -1203,10 +1282,15 @@ cmd_switch() {
     local group="${1:-}" node="${2:-}"
     _require_api
 
-    if [[ -z "$group" ]]; then
+    if [[ -n "$group" ]]; then
+        group=$(_resolve_group "$group") || die "no such group index: $1   (see: $PROG proxies)"
+    else
         group=$(_choose_group) || die "no group selected"
     fi
-    if [[ -z "$node" ]]; then
+    if [[ -n "$node" ]]; then
+        node=$(_resolve_member "$group" "$node") \
+            || die "cannot select that node in '$group' — see: $PROG proxy list '$group'"
+    else
         node=$(_choose_node "$group") || die "no node selected"
     fi
     _set_proxy "$group" "$node"
@@ -1214,8 +1298,16 @@ cmd_switch() {
 
 cmd_use() {
     local group="${1:-}" node="${2:-}"
-    [[ -n "$group" && -n "$node" ]] || die "usage: $PROG use <group> <node>"
+    [[ -n "$group" ]] || die "usage: $PROG use <group|#> [<node|#>]   (see: $PROG proxies)"
     _require_api
+    group=$(_resolve_group "$group") || die "no such group index: $1   (see: $PROG proxies)"
+    if [[ -z "$node" ]]; then
+        _proxy_list_group "$group"
+        info "now pick one: $PROG use <group#> <node#>"
+        return 0
+    fi
+    node=$(_resolve_member "$group" "$node") \
+        || die "cannot select that node in '$group' — see: $PROG proxy list '$group'"
     _set_proxy "$group" "$node"
 }
 
@@ -1224,16 +1316,22 @@ cmd_delay() {
     local group="${1:-}" timeout="$DELAY_TIMEOUT"
 
     if [[ -z "$group" ]]; then
-        cmd_proxies
-        say ""
-        info "Usage: $PROG delay <group>"
-        return 0
+        group=$(_catch_all_group || true)
+        if [[ -z "$group" ]]; then
+            cmd_proxies
+            say ""
+            info "Usage: $PROG delay <group>"
+            return 0
+        fi
+        info "No group given — testing the catch-all group (usage: $PROG delay <group|#>)"
+    else
+        group=$(_resolve_group "$group") || die "no such group index: $1   (see: $PROG proxies)"
     fi
 
-    local enc_g enc_u max_wait results
+    local enc_g enc_u max_wait results now gj
     enc_g=$(_urlencode "$group")
     enc_u=$(_urlencode "$DELAY_URL")
-    max_wait=$(( timeout / 1000 * 2 + 8 ))
+    max_wait=$(( timeout / 1000 + 12 ))
 
     say "Testing $group against $DELAY_URL (timeout ${timeout}ms)..."
     if ! _api GET "/group/$enc_g/delay?url=$enc_u&timeout=$timeout" "" "$max_wait"; then
@@ -1241,23 +1339,84 @@ cmd_delay() {
         return 1
     fi
     results="$API_BODY"
+    gj=$(_api_json "/proxies/$enc_g" || true)
+    now=$(printf '%s' "$gj" | _json_path now || true)
 
-    RESULTS="$results" GROUP="$group" "$PY" - <<'PY'
-import json, os
+    RESULTS="$results" NOW="$now" TIMEOUT_MS="$timeout" PROG="$PROG" \
+        MEMBERS_JSON="$(printf '%s' "$gj" | _json_path all)" "$PY" - <<'PY'
+import json, os, re
+
+timeout = int(os.environ["TIMEOUT_MS"])
+now = os.environ.get("NOW") or ""
+try:
+    members = json.loads(os.environ.get("MEMBERS_JSON") or "[]")
+except Exception:
+    members = []
+idx = {n: i for i, n in enumerate(members, 1)}
 d = json.loads(os.environ["RESULTS"] or "{}")
 if not isinstance(d, dict) or not d:
-    print("(no results — all nodes timed out?)")
-    raise SystemExit(0)
-rows = []
-for name, val in d.items():
+    print("(no results — the controller returned nothing for this group)")
+    raise SystemExit(1)
+
+# Subscription-info entries are group members too ("剩余流量：…") but are never
+# nodes; reporting them as 5000 ms "latencies" is pure noise.
+INFO_RE = re.compile(r"剩余流量|距离下次|套餐到期|官网|expire|traffic|reset", re.I)
+# DIRECT/REJECT are not proxies: their "delay" is this machine's own latency and
+# would always sort first, so keep them out of the node ranking.
+BYPASS = {"DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "DNS"}
+
+def delay_of(val):
+    """mihomo reports a FAILED test as the timeout value itself (delay == timeout).
+
+    Treating that as a measurement is what made `delay` print "5000 ms" and
+    "20/20 reachable" while 5 of those nodes were stone dead.
+    """
     delay = val if isinstance(val, (int, float)) else (val or {}).get("delay", -1)
-    rows.append((delay if delay and delay > 0 else 10**9, name, delay))
-rows.sort()
-reach = sum(1 for r in rows if r[0] < 10**9)
-print(f"{'NODE':<46} {'DELAY':>9}")
-for _, name, delay in rows:
-    print(f"{name[:46]:<46} {'TIMEOUT' if delay is None or delay <= 0 else str(delay) + ' ms':>9}")
-print(f"\n{reach}/{len(rows)} reachable")
+    if not isinstance(delay, (int, float)) or isinstance(delay, bool):
+        return None
+    if delay <= 0 or delay >= timeout:
+        return None
+    return int(delay)
+
+ok_rows, dead_rows, info_rows, bypass_rows = [], [], [], []
+for name, val in d.items():
+    if INFO_RE.search(name):
+        info_rows.append(name)
+        continue
+    if name.upper() in BYPASS:
+        bypass_rows.append(name)
+        continue
+    delay = delay_of(val)
+    if delay is None:
+        dead_rows.append(name)
+    else:
+        ok_rows.append((delay, name))
+ok_rows.sort()
+dead_rows.sort()
+
+def num(name):
+    return f"{idx.get(name, 0) or '-':>3}"
+
+def label(name):
+    return f"{name[:44]:<44}" + ("*" if name == now else " ")
+
+print(f"{'#':>3} {'NODE':<44}  {'DELAY':>9}")
+for delay, name in ok_rows:
+    print(f"{num(name)} {label(name)} {str(delay) + ' ms':>9}")
+for name in dead_rows:
+    print(f"{num(name)} {label(name)} {'TIMEOUT':>9}")
+
+if info_rows:
+    print()
+    print("info entries (not nodes): " + ", ".join(info_rows))
+if bypass_rows:
+    print("not proxied (excluded from ranking): " + ", ".join(bypass_rows))
+
+total = len(ok_rows) + len(dead_rows)
+print()
+print(f"{len(ok_rows)}/{total} reachable   (* = current selection: {now or 'unknown'})")
+print("select one with: %s use <group#> <node#>" % os.environ.get("PROG", "clashctl"))
+raise SystemExit(0 if ok_rows else 1)
 PY
 }
 
@@ -1271,8 +1430,152 @@ _probe_delay() { # name url [timeout_ms]
     _api GET "/proxies/$enc_n/delay?url=$enc_u&timeout=$timeout" "" $(( timeout / 1000 + 8 )) || return 1
     delay=$(printf '%s' "$API_BODY" | _json_path delay)
     [[ "$delay" =~ ^[0-9]+$ ]] || return 1
-    (( delay > 0 )) || return 1
+    # mihomo returns the timeout value itself when the test failed; that is not
+    # a latency and must not be accepted as a healthy node.
+    (( delay > 0 && delay < timeout )) || return 1
     printf '%s' "$delay"
+}
+
+# ── real-path verification ────────────────────────────────────────────────────
+#
+# `/proxies/<x>/delay` and `/group/<x>/delay` make the *core* dial the URL
+# through a node.  That proves the node is alive, but the request never crosses
+# this machine's egress path: `mode`, the rule set, TUN and the fake-IP DNS are
+# all bypassed.  So a drifted `mode: direct`, a wedged TUN or a rule pointing at
+# DIRECT still yields a healthy "37 ms" while every real connection fails — the
+# "switch-auto says verified, then test fails" bug.  These helpers are the only
+# oracle switch-auto may call "verified": a real HTTP fetch from this machine,
+# i.e. exactly the path `test` and ordinary applications use.
+
+_catch_all_group() {
+    local rules f
+    rules=$(_api_json /rules 2>/dev/null || true)
+    [[ -n "$rules" ]] || return 1
+    f=$(mktemp "$_tmpdir/rules.XXXXXX")
+    printf '%s' "$rules" > "$f"
+    RULES_FILE="$f" "$PY" - <<'PY'
+import json, os
+try:
+    with open(os.environ["RULES_FILE"], encoding="utf-8") as fh:
+        rules = json.load(fh).get("rules", [])
+except Exception:
+    raise SystemExit(1)
+for r in reversed(rules):
+    if r.get("type") in ("Match", "Final"):
+        name = r.get("proxy") or ""
+        if name:
+            print(name)
+            raise SystemExit(0)
+raise SystemExit(1)
+PY
+}
+
+_mixed_port() {
+    local mp
+    mp=$(_cfg_get mixed-port 2>/dev/null || true)
+    printf '%s' "${mp:-7897}"
+}
+
+_http_ok_code() {
+    [[ "$1" =~ ^[0-9]+$ ]] || return 1
+    (( 10#$1 >= 200 && 10#$1 < 400 ))
+}
+
+# _http_fetch URL [proxy_url] [connect_timeout] [max_time]
+#   -> "code connect total err curl_exit"
+# curl's -w line is printed on failure too (it carries %{errormsg}), so keep it:
+# discarding it is what reduced every failure to "HTTP 0 connect -1.00s".  The
+# curl exit code is kept as well so callers can tell a TIMEOUT (28) from a hard
+# path failure — a slow host must not be reported as a broken local path.
+_http_fetch() {
+    local url="$1" proxy="${2:-}"
+    local ct="${3:-${SWITCH_AUTO_CONNECT_TIMEOUT:-${TEST_CONNECT_TIMEOUT:-15}}}"
+    local mt="${4:-${SWITCH_AUTO_MAX_TIME:-${TEST_MAX_TIME:-25}}}" out rc
+    local -a cargs=(curl -o /dev/null -s -w '%{http_code} %{time_connect} %{time_total} %{errormsg}'
+                    --connect-timeout "$ct" --max-time "$mt")
+    [[ -n "$proxy" ]] && cargs+=(--proxy "$proxy")
+    out=$("${cargs[@]}" "$url" 2>/dev/null) && rc=0 || rc=$?
+    if [[ -z "$out" ]]; then
+        printf '0 -1 -1 curl produced no result %s' "$rc"
+    else
+        printf '%s %s' "$out" "$rc"
+    fi
+}
+
+# _e2e_verify -> 0 real path works, 1 only the proxy port works, 2 nothing
+# works.  Sets E2E_KIND=direct|proxy|none, E2E_MSG (success summary), E2E_URL /
+# E2E_CODE / E2E_ERR (first/representative failure).
+#
+# EVERY verify URL must pass, exactly as `test` requires: accepting "any target
+# works" is how a half-broken path still got reported as verified.
+_e2e_verify() {
+    local -a urls=("${SWITCH_AUTO_VERIFY_URLS[@]}")
+    E2E_KIND=none E2E_MSG="" E2E_URL="" E2E_HOST="" E2E_ERR=""
+    local url res code total errtxt rc proxy summary timeouts=0
+
+    for url in "${urls[@]}"; do
+        res=$(_http_fetch "$url")
+        read -r code _ total errtxt rc <<< "$res"
+        if ! _http_ok_code "$code"; then
+            # These links drop TLS/QUIC intermittently; one failed connection is
+            # not evidence, so retry once before drawing any conclusion.
+            res=$(_http_fetch "$url")
+            read -r code _ total errtxt rc <<< "$res"
+        fi
+        if _http_ok_code "$code"; then
+            summary="$(printf '%s' "$url" | sed 's#^[a-z]*://##; s#/$##') HTTP $((10#$code)) (${total}s)"
+            E2E_MSG="${E2E_MSG:+$E2E_MSG, }$summary"
+        else
+            if [[ "$rc" == "28" ]]; then timeouts=$((timeouts + 1)); fi
+            [[ -n "$E2E_URL" ]] || {
+                E2E_URL="$url"
+                E2E_HOST=$(printf '%s' "$url" | sed 's#^[a-z]*://##; s#/$##')
+                E2E_ERR="$errtxt"
+            }
+        fi
+    done
+    if [[ -z "$E2E_URL" ]]; then
+        E2E_KIND=direct
+        return 0
+    fi
+    # A timeout is ambiguous (host slow vs path broken).  The proxy-port probe
+    # would succeed simply because it answered faster, so do not draw the
+    # "local path is broken" conclusion from it.
+    if (( timeouts > 0 )); then
+        return 2
+    fi
+
+    # 2) the same fetch through the mixed port: if every target passes there, the
+    #    node and the rule set are fine and the local TUN/DNS path is what broke.
+    proxy="http://127.0.0.1:$(_mixed_port)"
+    local proxy_ok=1
+    summary=""
+    for url in "${urls[@]}"; do
+        res=$(_http_fetch "$url" "$proxy")
+        read -r code _ total errtxt rc <<< "$res"
+        if _http_ok_code "$code"; then
+            summary="${summary:+$summary, }$(printf '%s' "$url" | sed 's#^[a-z]*://##; s#/$##') HTTP $((10#$code)) (${total}s)"
+        else
+            proxy_ok=0
+        fi
+    done
+    if (( proxy_ok )); then
+        E2E_KIND=proxy
+        E2E_MSG="$summary"
+        return 1
+    fi
+    return 2
+}
+
+# The node delivered a request through the mixed port while no real request from
+# this machine succeeded: mode/TUN/DNS/rules are broken, so no switch helps.
+_local_path_failure() { # group node
+    err "$1: the real request failed (${E2E_HOST:-probe}: ${E2E_ERR:-no response}),"
+    err "  while the same fetch through the proxy port :$(_mixed_port) succeeded."
+    err "  The node '${2:-current}' is delivering traffic, so the difference is the local"
+    err "  path (mode / TUN / DNS / rule set) — switching nodes cannot fix that."
+    err "  inspect: $PROG doctor   |   $PROG mode   |   $PROG tun status"
+    err "  repair:  $PROG mode rule   |   $PROG tun on   |   $PROG restart"
 }
 
 cmd_switch_auto() {
@@ -1288,11 +1591,39 @@ cmd_switch_auto() {
         esac
     done
 
+    if [[ -n "$group_filter" ]]; then
+        local group_spec="$group_filter"
+        group_filter=$(_resolve_group "$group_filter") \
+            || die "no such group index: $group_spec   (see: $PROG proxies)"
+    fi
+
     case "$group_filter" in
         *[Rr]eject*|*直连*)
             die "refusing to auto-switch policy group '$group_filter' (DIRECT/REJECT bypass the rules)"
             ;;
     esac
+
+    # Rules are bypassed in `direct` mode, so no group selection can affect real
+    # traffic while the core's own delay probes still pass.  Repair the
+    # documented drift before touching any group.
+    local mode want
+    mode=$(_cfg_get mode 2>/dev/null || true)
+    if [[ "$mode" == "direct" ]]; then
+        want=$(sed -n 's/^[[:space:]]*mode:[[:space:]]*//p' "$CLASH_CONFIG" 2>/dev/null | head -1 | tr -d '"'"'"' \r')
+        case "$want" in rule|global) ;; *) want=rule ;; esac
+        warn "mode is 'direct': rules and groups are bypassed, so no node switch can help"
+        if _api PATCH /configs "{\"mode\":\"$want\"}"; then
+            ok "mode: direct -> $want"
+            mode="$want"
+        else
+            _api_error
+            err "cannot restore mode '$want' — run: $PROG mode rule"
+            return 3
+        fi
+    fi
+    if [[ "$mode" == "global" ]]; then
+        warn "mode is 'global': rules are bypassed; only the GLOBAL group matters (use --group GLOBAL)"
+    fi
 
     local prox_file="$_tmpdir/auto-proxies.json"
     local rules_file="$_tmpdir/auto-rules.json"
@@ -1407,13 +1738,15 @@ PY
         printf '%s' "$API_BODY" > "$delay_file"
 
         local -a cands=()
-        mapfile -t cands < <(PROXIES_FILE="$prox_file" GROUP="$group" DELAY_FILE="$delay_file" "$PY" - <<'PY'
+        mapfile -t cands < <(PROXIES_FILE="$prox_file" GROUP="$group" DELAY_FILE="$delay_file" \
+                             TIMEOUT_MS="$DELAY_TIMEOUT" "$PY" - <<'PY'
 import json, os, re
 
 with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
     proxies = json.load(f).get("proxies", {})
 with open(os.environ["DELAY_FILE"], encoding="utf-8") as f:
     delays = json.load(f)
+timeout = int(os.environ.get("TIMEOUT_MS") or 5000)
 
 BLOCK_NAMES = {"DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "DNS"}
 BLOCK_TYPES = {"Direct", "Reject", "RejectDrop", "Pass", "Compatible", "Dns"}
@@ -1445,8 +1778,10 @@ def usable(name):
         return False
     if INFO_RE.search(name):
         return False
-    if t not in GROUP_TYPES and not p.get("server"):
-        return False
+    # NB: mihomo's /proxies never exposes node "server"/"port" (they are
+    # secrets), so requiring p.get("server") silently rejected EVERY real node
+    # and left only nested groups as candidates — which is why switch-auto
+    # always "kept" the group and never fixed anything.
     if resolves_direct(name):
         return False
     return True
@@ -1454,7 +1789,8 @@ def usable(name):
 rows = []
 for name, val in (delays.items() if isinstance(delays, dict) else []):
     delay = val if isinstance(val, (int, float)) else (val or {}).get("delay", -1)
-    if not delay or delay <= 0:
+    # delay == timeout is mihomo's "test failed" sentinel, not a latency.
+    if not delay or delay <= 0 or delay >= timeout:
         continue
     if not usable(name):
         continue
@@ -1467,6 +1803,23 @@ PY
 
         now=$(_api_json "/proxies/$enc_g" | _json_path now || true)
         now_desc="${now:-(none)}"
+
+        # Is the current selection itself a group?  Then its own URLTest/Fallback
+        # stays in charge: keep it whenever the real path works, and never
+        # replace it with a pinned node on a noisy group-delay measurement.
+        local now_type=""
+        if [[ -n "$now" ]]; then
+            now_type=$(PROXIES_FILE="$prox_file" NOW="$now" "$PY" - <<'PY'
+import json, os
+try:
+    with open(os.environ["PROXIES_FILE"], encoding="utf-8") as f:
+        p = json.load(f).get("proxies", {}).get(os.environ["NOW"], {})
+    print(p.get("type", "") or "")
+except Exception:
+    print("")
+PY
+)
+        fi
 
         if [[ ${#cands[@]} -eq 0 ]]; then
             warn "$label: no reachable non-DIRECT/REJECT candidate"
@@ -1484,6 +1837,18 @@ PY
             fi
         done
 
+        local keep_pref=0 keep_reason=""
+        if [[ -n "$current_line" ]] && (( current_cdelay <= best_delay + margin )); then
+            keep_pref=1
+            keep_reason="${current_cdelay} ms; best ${best_delay} ms within ${margin} ms"
+        fi
+        case "$now_type" in
+            Selector|URLTest|Fallback|LoadBalance|Relay)
+                keep_pref=1
+                keep_reason="${keep_reason:+$keep_reason; }a group, so its own auto-selection stays in charge"
+                ;;
+        esac
+
         if [[ "$dry" == 1 ]]; then
             say "  ${CYN}${label}${R}: current ${now_desc}"
             local n=0
@@ -1492,10 +1857,10 @@ PY
                 if (( n > 5 )); then break; fi
                 say "    candidate ${line%%$'\t'*} (${line##*$'\t'} ms)"
             done
-            if [[ -n "$current_line" ]] && (( current_cdelay <= best_delay + margin )); then
-                say "    would keep ${now} (${current_cdelay} ms; best ${best_delay} ms)"
-                if (( current_cdelay < overall_best )); then
-                    overall_best=$current_cdelay
+            if (( keep_pref )); then
+                say "    would keep ${now} ${keep_reason:+(${keep_reason})}"
+                if (( ${current_cdelay:-$best_delay} < overall_best )); then
+                    overall_best=${current_cdelay:-$best_delay}
                     overall_node=$now
                     overall_group=$group
                 fi
@@ -1512,48 +1877,74 @@ PY
 
         say "  ${CYN}${label}${R}: current ${now_desc}"
 
-        # Stickiness: if the current selection works and is within the margin
-        # of the best candidate, keep it.  Prevents churn every watchdog run.
-        if [[ -n "$current_line" ]] && (( current_cdelay <= best_delay + margin )); then
-            if vdelay=$(_probe_delay "$group" "$verify_url" "$DELAY_TIMEOUT") \
-               || vdelay=$(_probe_delay "$group" "$DELAY_URL" "$DELAY_TIMEOUT"); then
-                say "    keeping ${now} (${current_cdelay} ms; best ${best_delay} ms within ${margin} ms, verified ${vdelay} ms)"
+        local prev="$now" prev_desc="$now_desc" prev_e2e_bad=0
+        local success=0 tried=0 e2e_fail=0 cand cdelay vdelay
+
+        # Stickiness: a working selection is left alone, and so is a nested group
+        # that is in charge of its own children.  Prevents churn every run.
+        # "Working" means a real request from this machine, not a core-side probe.
+        if (( keep_pref )); then
+            if _e2e_verify; then
+                say "    keeping ${now} (${keep_reason}; this machine reaches ${E2E_MSG})"
                 overall_verified=1
-                if (( current_cdelay < overall_best )); then
-                    overall_best=$current_cdelay
+                if (( ${current_cdelay:-$best_delay} < overall_best )); then
+                    overall_best=${current_cdelay:-$best_delay}
                     overall_node=$now
                     overall_group=$group
                 fi
                 continue
             fi
-            warn "    current ${now} is within the margin but failed verification; switching"
+            prev_e2e_bad=1
+            if [[ "$E2E_KIND" == proxy ]]; then
+                _local_path_failure "$label" "$now"
+                return 3
+            fi
+            warn "    current ${now} is within the margin but the real-path check failed (${E2E_HOST}: ${E2E_ERR:-no response}); switching"
         fi
 
-        local prev="$now" prev_desc="$now_desc" success=0 tried=0 cand cdelay vdelay
         for line in "${cands[@]}"; do
             tried=$((tried+1))
             if (( tried > 5 )); then break; fi
             cand=${line%%$'\t'*}
             cdelay=${line##*$'\t'}
 
-            # Pre-flight: the candidate itself must reach Google/gstatic.
+            # Pre-flight: the candidate's own delay probe.  Cheap and per-node,
+            # but the CORE makes that request, so it only filters candidates —
+            # it never proves that a connection from this machine works.
             if ! vdelay=$(_probe_delay "$cand" "$verify_url" "$DELAY_TIMEOUT"); then
                 if ! vdelay=$(_probe_delay "$cand" "$DELAY_URL" "$DELAY_TIMEOUT"); then
-                    warn "    ${cand}: ${cdelay} ms but connectivity test failed; skipping"
+                    warn "    ${cand}: ${cdelay} ms but the node probe failed; skipping"
                     continue
                 fi
             fi
 
             if [[ "$cand" == "$prev" ]]; then
-                say "    keeping ${cand} (${vdelay} ms, verified)"
-                success=1
-                if (( vdelay < overall_best )); then
-                    overall_best=$vdelay
-                    overall_node=$cand
-                    overall_group=$group
-                    overall_verified=1
+                if [[ "$prev_e2e_bad" == 1 ]]; then
+                    continue
                 fi
-                break
+                if _e2e_verify; then
+                    say "    keeping ${cand} (probe ${vdelay} ms; this machine reaches ${E2E_MSG})"
+                    success=1
+                    overall_verified=1
+                    if (( vdelay < overall_best )); then
+                        overall_best=$vdelay
+                        overall_node=$cand
+                        overall_group=$group
+                    fi
+                    break
+                fi
+                prev_e2e_bad=1
+                e2e_fail=$((e2e_fail + 1))
+                if [[ "$E2E_KIND" == proxy ]]; then
+                    _local_path_failure "$label" "$cand"
+                    return 3
+                fi
+                warn "    ${cand}: real-path check failed (${E2E_HOST}: ${E2E_ERR:-no response})"
+                if (( e2e_fail >= 3 )); then
+                    warn "    three candidates failed the real-path check; not cycling through more"
+                    break
+                fi
+                continue
             fi
 
             say "    Trying ${cand} (${cdelay} ms, probe ${vdelay} ms)..."
@@ -1563,35 +1954,37 @@ PY
                 continue
             fi
 
-            # Post-flight: the group's NEW selection must reach Google/gstatic.
-            if vdelay=$(_probe_delay "$group" "$verify_url" "$DELAY_TIMEOUT"); then
-                say "    Switching ${label}: ${prev_desc} -> ${cand} (${cdelay} ms, verified ${vdelay} ms)"
+            # Post-flight: the switch only counts once a real request from this
+            # machine succeeds — the same check `test` performs.
+            if _e2e_verify; then
+                say "    Switching ${label}: ${prev_desc} -> ${cand} (${cdelay} ms; this machine reaches ${E2E_MSG})"
                 success=1
                 overall_verified=1
-                if (( vdelay < overall_best )); then
-                    overall_best=$vdelay
-                    overall_node=$cand
-                    overall_group=$group
-                fi
-                break
-            elif vdelay=$(_probe_delay "$group" "$DELAY_URL" "$DELAY_TIMEOUT"); then
-                say "    Switching ${label}: ${prev_desc} -> ${cand} (${cdelay} ms, verified via gstatic ${vdelay} ms)"
-                success=1
-                overall_verified=1
-                if (( vdelay < overall_best )); then
-                    overall_best=$vdelay
+                if (( cdelay < overall_best )); then
+                    overall_best=$cdelay
                     overall_node=$cand
                     overall_group=$group
                 fi
                 break
             fi
 
-            warn "    ${cand}: post-switch connectivity test failed; reverting"
+            if [[ "$E2E_KIND" == proxy ]]; then
+                warn "    ${cand}: node and rules work (proxy port OK) but the real path does not; reverting"
+                if [[ -n "$prev" ]]; then _set_proxy "$group" "$prev" >/dev/null || true; fi
+                _local_path_failure "$label" "$cand"
+                return 3
+            fi
+            warn "    ${cand}: node probe ok (${vdelay} ms) but the real-path check failed (${E2E_HOST}: ${E2E_ERR:-no response}); reverting"
             if [[ -n "$prev" ]]; then _set_proxy "$group" "$prev" >/dev/null || true; fi
+            e2e_fail=$((e2e_fail + 1))
+            if (( e2e_fail >= 3 )); then
+                warn "    three candidates failed the real-path check; not cycling through more"
+                break
+            fi
         done
 
         if [[ "$success" != 1 ]]; then
-            warn "$label: no candidate passed connectivity validation"
+            warn "$label: no candidate passed the real-path check"
             failed=1
         fi
     done <<< "$groups"
@@ -1599,14 +1992,19 @@ PY
     say ""
     if [[ -n "$overall_node" ]]; then
         if [[ "$dry" == 1 ]]; then
-            say "Summary: best ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms)"
+            say "Summary: best ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms; dry-run, nothing switched)"
         elif [[ "$overall_verified" == 1 ]]; then
-            say "Summary: selected ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms, verified)"
+            say "Summary: selected ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms; this machine's traffic verified by real HTTP fetches)"
         else
             say "Summary: best ${B}${overall_node}${R} in ${overall_group} (${overall_best} ms)"
         fi
     else
-        say "Summary: no reachable non-DIRECT/REJECT nodes"
+        if [[ "$failed" == 1 ]]; then
+            say "Summary: nothing verified — the nodes answered the core probe but this machine's"
+            say "         traffic did not; see the checks above"
+        else
+            say "Summary: no reachable non-DIRECT/REJECT nodes"
+        fi
         return 1
     fi
     return "$failed"
@@ -1633,7 +2031,7 @@ cmd_test() {
 
     [[ ${#urls[@]} -gt 0 ]] || urls=("https://github.com" "https://www.gstatic.com/generate_204")
 
-    local -a cargs=(curl -o /dev/null -s -w '%{http_code} %{time_connect} %{time_total}'
+    local -a cargs=(curl -o /dev/null -s -w '%{http_code} %{time_connect} %{time_total} %{errormsg}'
                     --connect-timeout "$connect_timeout" --max-time "$max_time")
     if [[ "$force_proxy" == 1 ]]; then
         if _api_discover; then
@@ -1645,12 +2043,14 @@ cmd_test() {
         fi
     fi
 
-    local all_ok=0 entries="" url result code connect total name entry okv
+    local all_ok=0 entries="" url result code connect total name entry okv errmsg
     for url in "${urls[@]}"; do
-        result=$("${cargs[@]}" "$url" 2>/dev/null) || result=""
-        code=0; connect=-1; total=-1; okv=0
+        # Keep curl's -w line even on failure: it carries %{errormsg}, which is
+        # the only clue when a request dies before the TCP connect (DNS, TLS).
+        result=$("${cargs[@]}" "$url" 2>/dev/null || true)
+        code=0; connect=-1; total=-1; okv=0; errmsg=""
         if [[ -n "$result" ]]; then
-            read -r code connect total <<< "$result"
+            read -r code connect total errmsg <<< "$result"
             if [[ "$code" =~ ^[0-9]+$ ]]; then
                 code=$((10#$code))
             else
@@ -1659,24 +2059,25 @@ cmd_test() {
             if (( code >= 200 && code < 400 )); then okv=1; else all_ok=1; fi
         else
             all_ok=1
+            errmsg="curl produced no result"
         fi
 
         if [[ "$json" == 1 ]]; then
             entry=$("$PY" -c '
 import json, sys
-url, code, connect, total, okv = sys.argv[1:6]
+url, code, connect, total, okv, errmsg = sys.argv[1:7]
 print(json.dumps({"url": url, "http_code": int(float(code or 0)),
                   "connect": float(connect or -1), "total": float(total or -1),
-                  "ok": okv == "1"}))
-' "$url" "$code" "$connect" "$total" "$okv")
+                  "ok": okv == "1", "error": errmsg}))
+' "$url" "$code" "$connect" "$total" "$okv" "$errmsg")
             entries+="${entries:+,}$entry"
         else
             name=$("$PY" -c 'import sys, urllib.parse; print(urllib.parse.urlsplit(sys.argv[1]).hostname or sys.argv[1])' "$url" 2>/dev/null || echo "$url")
             if [[ "$okv" == 1 ]]; then
                 printf "  %-28s HTTP %-3s  connect %6.2fs  total %6.2fs\n" "$name" "$code" "$connect" "$total"
             else
-                printf "  %-28s %sFAIL%s HTTP %-3s  connect %6.2fs  total %6.2fs\n" \
-                    "$name" "$RED" "$R" "$code" "${connect:--1}" "${total:--1}"
+                printf "  %-28s %sFAIL%s HTTP %-3s  connect %6.2fs  total %6.2fs  %s\n" \
+                    "$name" "$RED" "$R" "$code" "${connect:--1}" "${total:--1}" "$errmsg"
             fi
         fi
     done
@@ -1691,6 +2092,20 @@ print(json.dumps({"url": url, "http_code": int(float(code or 0)),
         ok "VPN is working correctly."
     else
         err "one or more targets unreachable — try: $PROG status  |  $PROG switch-auto"
+        # Distinguish a broken local path from a dead node: that decides whether
+        # switch-auto can help at all.
+        local mp res c2 tmode
+        tmode=$(_cfg_get mode 2>/dev/null || true)
+        if [[ "$tmode" == "direct" ]]; then
+            err "mode is 'direct' — every connection bypasses the rules and groups; run: $PROG mode rule"
+        fi
+        mp=$(_mixed_port)
+        res=$(_http_fetch "${urls[0]}" "http://127.0.0.1:$mp" "$connect_timeout" "$max_time")
+        c2=${res%% *}
+        if [[ "$tmode" != "direct" ]] && _http_ok_code "$c2"; then
+            err "direct/TUN traffic fails but the proxy port :${mp} works — the node is fine, the local path is not."
+            err "  check: $PROG mode   |   $PROG tun status   |   $PROG doctor"
+        fi
     fi
     return "$all_ok"
 }
@@ -2219,15 +2634,20 @@ ${B}Network${R}
                              Control the GNOME/GSettings system proxy
 
 ${B}Proxies${R}
-  proxies                    List proxy groups and current selections
-  proxy list <group>         List the nodes in a group with last delays
-  proxy use <group> <node>   Select a node (also: use)
-  switch [group] [node]      Interactive group/node selector (fzf or select)
-  delay <group>              Delay-test every node in a group
-  switch-auto [--all] [--dry-run] [--group G]
+  proxies                    List proxy groups with a # index and current selections
+  proxy list <group|#>       List a group's nodes with # indices and last delays
+  proxy use <group|#> <node|#>
+                             Select a node by name or by index (also: use)
+  switch [group|#] [node|#]  Interactive selector, or positional by name/index
+  delay [group|#]            Delay-test every node in a group (default: the
+                             catch-all group); failures print TIMEOUT, not
+                             the probe timeout dressed up as a latency
+  switch-auto [--all] [--dry-run] [--group G|#]
                              Switch the catch-all group (or --all) to the
-                             fastest candidate that passes a gstatic/Google
-                             check; never selects DIRECT/REJECT
+                             fastest candidate whose NODE probe passes and
+                             whose switch is confirmed by a real HTTP request
+                             from this machine (the same path the test command
+                             uses); never selects DIRECT/REJECT
   test [--json] [--proxy] [URL...]
                              Test connectivity (default: github + gstatic)
 
@@ -2248,10 +2668,15 @@ ${B}Other${R}
   version                    Print version
   help                       This text
 
+Groups and nodes can be addressed by name or by the index shown in
+proxies / proxy list, e.g.  clashctl proxies  ->  clashctl use 17 3
+
 Environment: CLASH_VERGE_DIR, CLASH_CONFIG, CLASH_SECRET, CLASH_API_SOCKET,
              CLASH_API_PORT, CLASHCTL_PYTHON, CLASH_START_TIMEOUT,
              CLASH_UPDATE_TIMEOUT, CLASH_SUB_UA, DELAY_URL, DELAY_TIMEOUT,
-             VERIFY_URL, SWITCH_AUTO_MARGIN, TEST_CONNECT_TIMEOUT,
+             VERIFY_URL, SWITCH_AUTO_MARGIN, SWITCH_AUTO_VERIFY_URL_1,
+             SWITCH_AUTO_VERIFY_URL_2, SWITCH_AUTO_CONNECT_TIMEOUT,
+             SWITCH_AUTO_MAX_TIME, TEST_CONNECT_TIMEOUT,
              TEST_MAX_TIME, NO_COLOR, CLASHCTL_DEBUG
 EOF
 }

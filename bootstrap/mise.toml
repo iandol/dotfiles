@@ -116,6 +116,7 @@
 "~/.config/.rsync-excludes" = "~/.dotfiles/tools/rsync-excludes"
 "~/.ansiweatherrc" = "~/.dotfiles/tools/ansiweatherrc"
 "~/.rubocop.yml" = "~/.dotfiles/tools/rubocop.yml"
+"~/.config/procs/config.toml" = "~/.dotfiles/tools/procs.toml"
 "~/.config/starship.toml" = "~/.dotfiles/tools/starship.toml"
 "~/.config/tmux/tmux.conf" = "~/.dotfiles/tools/tmux.conf"
 "~/.config/herdr/config.toml" = "~/.dotfiles/tools/herdr.toml"
