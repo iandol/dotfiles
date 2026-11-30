@@ -20,8 +20,8 @@ hash = "3021508e0a3ad98d865fc3c3a6d1439f"
 
 [[plugin.deps]]
 use = "iandol/sudo"
-rev = "8f7f831"
-hash = "c9fe6c5b50cb1d886b51f3f699102a31"
+rev = "edb8a72"
+hash = "49760c11ac117fc8163ba7117789d34"
 
 [[plugin.deps]]
 use = "yazi-rs/plugins:mount"
@@ -35,7 +35,7 @@ hash = "281da099c07ca923cc54623235ca75a5"
 
 [[plugin.deps]]
 use = "AminurAlam/yazi-plugins:preview-typst"
-rev = "aebeaa7"
+rev = "d46e17f"
 hash = "b51195fb14479a22751230b638830097"
 
 [[plugin.deps]]
@@ -57,3 +57,8 @@ hash = "7d6e604c6f458f57e5c27d19163203c5"
 use = "yazi-rs/flavors:catppuccin-latte"
 rev = "38c08d8"
 hash = "f4044a93fcd86ac34f170f9f69d40a2"
+
+[[flavor.deps]]
+use = "yazi-rs/flavors:catppuccin-macchiato"
+rev = "38c08d8"
+hash = "24f465f7b5df0a91b8e7190d926f2bc2"
