@@ -48,6 +48,11 @@ use = "yazi-rs/plugins:rclone"
 rev = "1ef5fe0"
 hash = "bc400c5fad30db75cbc1ace5950964b5"
 
+[[plugin.deps]]
+use = "Rolv-Apneseth/starship"
+rev = "ea92cf4"
+hash = "9776f378459072b6c2875eae5addc49d"
+
 [[flavor.deps]]
 use = "yazi-rs/flavors:catppuccin-frappe"
 rev = "38c08d8"
