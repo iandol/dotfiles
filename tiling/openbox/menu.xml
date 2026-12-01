@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	========================================================================
+	Openbox desktop menu
+	========================================================================
+	Installed by `mise bootstrap` to ~/.config/openbox/menu.xml from
+	~/.dotfiles/tiling/openbox/menu.xml. Reload with W-S-c.
+
+	Layout
+	======
+	root-menu
+	  Terminal / Launcher          the two things you need all day
+	  Applications  →  pipe menu   generated from .desktop files
+	  Places                        folders opened with xdg-open
+	  Windows                       Openbox's own window list
+	  System                        settings, bar, lock, power
+	  Help                          keybindings, docs, config files
+
+	The Applications submenu is not hand-written. `<menu ... execute=...>`
+	makes Openbox run a program that prints menu XML on stdout; our
+	~/.dotfiles/bin/openbox-xdgmenu.py walks /usr/share/applications and
+	~/.local/share/applications, groups entries by freedesktop category and
+	emits one submenu per group. Install or remove an app and the menu
+	follows, with no file to edit.
+
+	Adding your own entries
+	=======================
+	Copy an <item> block and point <execute> at any command. A leading ~ is
+	expanded; $VARIABLES are not (no shell), so use `sh -c '...'` when you
+	need them. `openboxKeys` (below, and on W-F1) always reflects the live
+	rc.xml, so this file and the keymap cannot drift apart.
+
+	Reference: http://openbox.org/wiki/Help:Menus
+	========================================================================
+-->
+<openbox_menu xmlns="http://openbox.org/3.4/menu"
+		xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		xsi:schemaLocation="http://openbox.org/3.4/menu
+			file:///usr/share/doc/openbox/menu.xsd">
+
+	<menu id="root-menu" label="Openbox">
+		<!-- ================ Everyday ================ -->
+		<item label="Terminal">
+			<action name="Execute">
+				<command>sh -c 'exec kitty --single-instance --directory "$HOME"'</command>
+			</action>
+		</item>
+		<item label="Launch… (rofi)">
+			<action name="Execute">
+				<command>rofi -show combi -modes combi -combi-modes "window,drun,run"</command>
+			</action>
+		</item>
+
+		<separator />
+
+		<!-- Generated at open time from the XDG .desktop files. -->
+		<menu id="applications-menu" label="Applications" execute="openbox-xdgmenu" />
+
+		<!-- ================ Places ================ -->
+		<menu id="places-menu" label="Places">
+			<item label="Home">
+				<action name="Execute">
+					<command>sh -c 'exec xdg-open "$HOME"'</command>
+				</action>
+			</item>
+			<item label="Code">
+				<action name="Execute">
+					<command>sh -c 'exec xdg-open "$HOME/Code"'</command>
+				</action>
+			</item>
+			<item label="Documents">
+				<action name="Execute">
+					<command>sh -c 'exec xdg-open "$HOME/Documents"'</command>
+				</action>
+			</item>
+			<item label="Downloads">
+				<action name="Execute">
+					<command>sh -c 'exec xdg-open "$HOME/Downloads"'</command>
+				</action>
+			</item>
+			<item label="Pictures">
+				<action name="Execute">
+					<command>sh -c 'exec xdg-open "$HOME/Pictures"'</command>
+				</action>
+			</item>
+		</menu>
+
+		<!-- Openbox's built-in list of managed windows, all desktops.
+		     Selecting an entry focuses that window. -->
+		<menu id="client-list-combined-menu" label="Windows" />
+
+		<separator />
+
+		<!-- ================ System ================ -->
+		<menu id="system-menu" label="System">
+			<item label="Window manager settings (obconf)">
+				<action name="Execute">
+					<command>obconf</command>
+				</action>
+			</item>
+			<item label="GTK theme, fonts and icons (lxappearance)">
+				<action name="Execute">
+					<command>lxappearance</command>
+				</action>
+			</item>
+			<item label="Keyboard shortcuts (W-s)">
+				<action name="Execute">
+					<command>openboxKeys</command>
+				</action>
+			</item>
+
+			<separator />
+
+			<item label="Reload configuration (W-S-c)">
+				<action name="Reconfigure" />
+			</item>
+			<item label="Restart window manager (W-S-r)">
+				<action name="Restart" />
+			</item>
+			<item label="Restart the bar">
+				<action name="Execute">
+					<command>~/.config/polybar/launch.sh</command>
+				</action>
+			</item>
+			<item label="Lock screen (C-W-S-l)">
+				<action name="Execute">
+					<command>sh -c 'img="$HOME/.dotfiles/terminals/nord.png"; if [ -r "$img" ]; then exec i3lock -c 000000 -i "$img"; else exec i3lock -c 000000; fi'</command>
+				</action>
+			</item>
+
+			<separator />
+
+			<item label="Log out…">
+				<action name="Execute">
+					<command>sh -c 'if xmessage -center -buttons "Cancel:1,Log out:0" "End the X session?"; then openbox --exit; fi'</command>
+				</action>
+			</item>
+			<item label="Reboot…">
+				<action name="Execute">
+					<command>sh -c 'if xmessage -center -buttons "Cancel:1,Reboot:0" "Reboot this machine?"; then systemctl reboot; fi'</command>
+				</action>
+			</item>
+			<item label="Shut down…">
+				<action name="Execute">
+					<command>sh -c 'if xmessage -center -buttons "Cancel:1,Shut down:0" "Power off this machine?"; then systemctl poweroff; fi'</command>
+				</action>
+			</item>
+		</menu>
+
+		<!-- ================ Help ================ -->
+		<menu id="help-menu" label="Help">
+			<item label="Keybindings (W-s)">
+				<action name="Execute">
+					<command>openboxKeys</command>
+				</action>
+			</item>
+			<item label="This desktop, explained">
+				<action name="Execute">
+					<command>sh -c 'exec kitty -e less "$HOME/.dotfiles/tiling/openbox/README.md"'</command>
+				</action>
+			</item>
+			<!-- Edits the dotfiles copy on purpose: writing through the
+			     ~/.config/openbox symlink would replace the link with a
+			     regular file and take the source of truth out of git. -->
+			<item label="Edit window manager config (rc.xml)">
+				<action name="Execute">
+					<command>sh -c 'exec kitty -e nvim "$HOME/.dotfiles/tiling/openbox/rc.xml"'</command>
+				</action>
+			</item>
+			<item label="Edit this menu (menu.xml)">
+				<action name="Execute">
+					<command>sh -c 'exec kitty -e nvim "$HOME/.dotfiles/tiling/openbox/menu.xml"'</command>
+				</action>
+			</item>
+			<item label="Openbox documentation (web)">
+				<action name="Execute">
+					<command>xdg-open http://openbox.org/wiki/Help:Configuration</command>
+				</action>
+			</item>
+		</menu>
+	</menu>
+</openbox_menu>

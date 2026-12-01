@@ -1,0 +1,98 @@
+#!/bin/sh
+# =============================================================================
+# Openbox session startup
+# =============================================================================
+# openbox-session sources ~/.config/openbox/environment, starts Openbox, then
+# runs this file with /bin/sh (see /usr/lib/*/openbox-autostart). Because it is
+# run synchronously, every long-lived program below is backgrounded with `&`.
+#
+# Installed by `mise bootstrap` to ~/.config/openbox/autostart from
+# ~/.dotfiles/tiling/openbox/autostart.
+#
+# What belongs here: things that must start with the session and are not
+# already handled by XDG autostart. Openbox runs openbox-xdg-autostart after
+# this script, which launches every .desktop in /etc/xdg/autostart and
+# ~/.config/autostart — that already covers nm-applet (network tray icon),
+# blueman-applet (bluetooth), gnome-keyring and copyq. Do not start those here
+# or you get two copies.
+#
+# Every command is guarded with `command -v`, so a machine missing an optional
+# package still gets a working desktop.
+# =============================================================================
+
+# --- X resources -------------------------------------------------------------
+# Xft.dpi and font hinting for every X11 client. Deployed by mise as
+# ~/.Xresources (100 or 150 dpi depending on the host's `hidpi` environment).
+if command -v xrdb >/dev/null 2>&1 && [ -r "$HOME/.Xresources" ]; then
+	xrdb -merge "$HOME/.Xresources"
+fi
+
+# --- Wallpaper ---------------------------------------------------------------
+# feh also sets _XROOTPMAP_ID, so the wallpaper survives a polybar restart.
+if command -v feh >/dev/null 2>&1; then
+	for img in "$HOME/.dotfiles/terminals/everforest.jpg" \
+		"$HOME/.dotfiles/terminals/nord.png"; do
+		if [ -r "$img" ]; then
+			feh --bg-fill "$img"
+			break
+		fi
+	done
+fi
+
+# --- Compositor --------------------------------------------------------------
+# Shadows, fading and per-window opacity. `-b` detaches, so it never blocks the
+# rest of the session. `unredir-if-possible` in picom.conf hands fullscreen
+# windows straight to the GPU (no vsync lag in video or Psychtoolbox).
+if command -v picom >/dev/null 2>&1; then
+	if [ -r "$HOME/.config/picom/picom.conf" ]; then
+		picom -b --config "$HOME/.config/picom/picom.conf"
+	else
+		picom -b
+	fi
+fi
+
+# --- Notifications -----------------------------------------------------------
+# dunst draws the popups for volume, battery and app notifications.
+if command -v dunst >/dev/null 2>&1; then
+	dunst &
+fi
+
+# --- PolicyKit agent ---------------------------------------------------------
+# Without a polkit agent, GUI authentication silently fails: `systemctl
+# reboot` from the menu, Synaptic, mounting a disk, and anything else asking
+# for a password. lxpolkit is the smallest agent that works with Openbox.
+if command -v lxpolkit >/dev/null 2>&1; then
+	lxpolkit &
+elif command -v polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
+	polkit-gnome-authentication-agent-1 &
+fi
+
+# --- Panel: workspaces, window title, system tray ----------------------------
+# polybar owns the tray (`internal/tray`), so nm-applet/blueman icons appear
+# here. launch.sh kills any previous instance first, which makes it safe to
+# re-run from the System menu.
+if [ -x "$HOME/.config/polybar/launch.sh" ]; then
+	"$HOME/.config/polybar/launch.sh"
+fi
+
+# --- Screen lock and DPMS ----------------------------------------------------
+# xss-lock watches for the X screensaver and logind sleep events, and runs
+# i3lock. --transfer-sleep-lock makes the lock hold the logind delay lock, so
+# suspend cannot race past it.
+if command -v xss-lock >/dev/null 2>&1 && command -v i3lock >/dev/null 2>&1; then
+	xss-lock --transfer-sleep-lock -- i3lock -c 000000 &
+fi
+# Lock after 2 h idle; turn the panel off after 3 h (seconds). The lock gets an
+# hour of visible time before the display sleeps.
+if command -v xset >/dev/null 2>&1; then
+	xset s 7200 7200
+	xset +dpms
+	xset dpms 10800 10800 10800
+fi
+
+# --- Optional extras ---------------------------------------------------------
+# On a laptop, uncomment to keep the numpad on at login:
+# command -v numlockx >/dev/null 2>&1 && numlockx on
+#
+# If you type in a non-Latin script, start the input method here:
+# command -v ibus-daemon >/dev/null 2>&1 && ibus-daemon -drx &

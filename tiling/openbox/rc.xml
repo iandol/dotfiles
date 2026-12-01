@@ -1,0 +1,929 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	========================================================================
+	Openbox configuration — a small, keyboard-driven X11 desktop
+	========================================================================
+
+	Installed by `mise bootstrap` from ~/.dotfiles/tiling/openbox/rc.xml to
+	~/.config/openbox/rc.xml. Edit the dotfiles copy, never the link.
+
+	Design goals
+	============
+	* Keep Openbox's own idioms (titlebars, a hierarchical menu, mouse
+	  binds), but make the keyboard the primary interface.
+	* The keymap mirrors the i3 config in ~/.dotfiles/tiling/i3config, so
+	  muscle memory carries over: Super+Return terminal, Super+d launcher,
+	  Super+{1..9,0} desktops, Super+{h,j,k,l} focus, Super+Shift+arrows to
+	  place a window, Super+Shift+q close.
+	* Nothing machine-specific: every command is either an Openbox action
+	  or a program guarded in autostart. Optional programs (flameshot,
+	  playerctl, brightnessctl) simply do nothing if missing.
+
+	How to change and apply
+	=======================
+	  Super+Shift+c        reload this file and the menu
+	  Super+Shift+r        restart the window manager, windows survive
+	  obconf               GUI for theme and desktop settings
+	  README.md (here)     reload, validate and troubleshoot recipes
+
+	Reference
+	=========
+	  http://openbox.org/wiki/Help:Configuration   (actions, keys, mouse)
+	  http://openbox.org/wiki/Help:Actions         (every action + options)
+	  /usr/share/doc/openbox/details.html          (local copy)
+	  ~/.config/openbox/menu.xml                   (the desktop menu)
+	  `openboxKeys` (W-F1)                         (live keymap cheatsheet)
+
+	Modifier names: W = Super, A = Alt, C = Control, S = Shift, M = Meta.
+	========================================================================
+-->
+<openbox_config xmlns="http://openbox.org/3.4/rc"
+		xmlns:xi="http://www.w3.org/2001/XInclude">
+
+	<resistance>
+		<!-- How hard it is to bump a window against another one or an edge. -->
+		<strength>10</strength>
+		<screen_edge_strength>20</screen_edge_strength>
+	</resistance>
+
+	<focus>
+		<!-- Hand keyboard focus to new windows. This is what makes a
+		     freshly launched kitty/rofi usable without a click. -->
+		<focusNew>yes</focusNew>
+		<!-- Sloppy focus is off: Openbox follows i3 here and uses
+		     click-to-focus, so the mouse never steals focus from typing. -->
+		<followMouse>no</followMouse>
+		<!-- On desktop switches, refocus the last window used on that
+		     desktop rather than the one under the pointer. -->
+		<focusLast>yes</focusLast>
+		<underMouse>no</underMouse>
+		<focusDelay>200</focusDelay>
+		<raiseOnFocus>no</raiseOnFocus>
+	</focus>
+
+	<placement>
+		<!-- Smart placement puts new windows in the largest free space and
+		     remembers nothing: exactly what you want when tiles are made by
+		     hand with MoveResizeTo (below). -->
+		<policy>Smart</policy>
+		<center>no</center>
+		<!-- Place new windows on the monitor holding the pointer. -->
+		<monitor>Mouse</monitor>
+		<primaryMonitor>1</primaryMonitor>
+	</placement>
+
+	<theme>
+		<!-- Breeze-ob ships inside the `openbox` package. On a machine without
+		     it Openbox silently falls back to its built-in theme, so this is
+		     safe to keep by name. Swap themes with `obconf`. -->
+		<name>Breeze-ob</name>
+		<!-- Titlebar buttons, left to right. Letters:
+		     N icon · L title · I minimise · M maximise · C close ·
+		     S shade · D omnipresent (show on all desktops). -->
+		<titleLayout>NLIMC</titleLayout>
+		<keepBorder>yes</keepBorder>
+		<animateIconify>yes</animateIconify>
+		<!-- Font sizes are in *points*, so they scale with Xft.dpi
+		     (150 dpi on this 4K panel). 10pt ≈ 21px here. -->
+		<font place="ActiveWindow">
+			<name>Alegreya Sans</name>
+			<size>10</size>
+			<weight>bold</weight>
+			<slant>normal</slant>
+		</font>
+		<font place="InactiveWindow">
+			<name>Alegreya Sans</name>
+			<size>10</size>
+			<weight>normal</weight>
+			<slant>normal</slant>
+		</font>
+		<font place="MenuHeader">
+			<name>Alegreya Sans</name>
+			<size>10</size>
+			<weight>bold</weight>
+			<slant>normal</slant>
+		</font>
+		<font place="MenuItem">
+			<name>Alegreya Sans</name>
+			<size>10</size>
+			<weight>normal</weight>
+			<slant>normal</slant>
+		</font>
+		<font place="ActiveOnScreenDisplay">
+			<name>Alegreya Sans</name>
+			<size>11</size>
+			<weight>bold</weight>
+			<slant>normal</slant>
+		</font>
+		<font place="InactiveOnScreenDisplay">
+			<name>Alegreya Sans</name>
+			<size>11</size>
+			<weight>bold</weight>
+			<slant>normal</slant>
+		</font>
+	</theme>
+
+	<desktops>
+		<!-- Ten desktops named like i3's: 1..9 then 0. Polybar's
+		     xworkspaces module shows these names in the bar. -->
+		<number>10</number>
+		<firstdesk>1</firstdesk>
+		<names>
+			<name>1</name>
+			<name>2</name>
+			<name>3</name>
+			<name>4</name>
+			<name>5</name>
+			<name>6</name>
+			<name>7</name>
+			<name>8</name>
+			<name>9</name>
+			<name>0</name>
+		</names>
+		<!-- Show the desktop name for 600 ms when switching. Set to 0 to
+		     disable the popup. -->
+		<popupTime>600</popupTime>
+	</desktops>
+
+	<resize>
+		<!-- Redraw while resizing only for windows that can afford it. -->
+		<drawContents>yes</drawContents>
+		<popupShow>Nonpixel</popupShow>
+		<popupPosition>Center</popupPosition>
+		<popupFixedPosition>
+			<x>10</x>
+			<y>10</y>
+		</popupFixedPosition>
+	</resize>
+
+	<margins>
+		<!-- Reserved screen edges. Left at 0 because the bar is a real
+		     EWMH panel: polybar sets _NET_WM_STRUT_PARTIAL and Openbox
+		     keeps maximised windows out of the space it claims. Extra
+		     margins here would only double-count it. -->
+		<top>0</top>
+		<bottom>0</bottom>
+		<left>0</left>
+		<right>0</right>
+	</margins>
+
+	<dock>
+		<!-- Settings for old-style dockapps (wmnd, stalonetray...). Not
+		     used by the polybar tray, which is a proper panel. -->
+		<position>TopLeft</position>
+		<floatingX>0</floatingX>
+		<floatingY>0</floatingY>
+		<noStrut>no</noStrut>
+		<stacking>Above</stacking>
+		<direction>Vertical</direction>
+		<autoHide>no</autoHide>
+		<hideDelay>300</hideDelay>
+		<showDelay>300</showDelay>
+		<moveButton>Middle</moveButton>
+	</dock>
+
+	<!--
+		====================================================================
+		KEYBOARD
+		====================================================================
+		Grouped by what you are trying to do. Every binding below either
+		calls an Openbox action or launches a program; the same list is
+		available at runtime with W-F1 (`openboxKeys`).
+
+		Tiling note: Openbox is a floating WM, but `MoveResizeTo` with
+		percentages snaps the *frame* (decorations included) into an exact
+		share of the monitor's usable area, so the four half and four
+		quarter slots below behave like i3's splits. Percentages are
+		relative to the work area, so a window tiled to 100% stops at the
+		bar instead of sliding underneath it.
+	-->
+	<keyboard>
+		<!-- Keys you can hold while chaining: C-g aborts any chain. -->
+		<chainQuitKey>C-g</chainQuitKey>
+
+		<!-- ================ Launch ================ -->
+		<keybind key="W-Return">
+			<action name="Execute">
+				<startupnotify>
+					<enabled>yes</enabled>
+					<name>kitty</name>
+				</startupnotify>
+				<!-- Openbox runs commands through g_spawn, not a shell, so
+				     anything using $VAR needs an explicit sh -c. -->
+				<command>sh -c 'exec kitty --single-instance --directory "$HOME"'</command>
+			</action>
+		</keybind>
+		<!-- rofi in "combi" mode: type to filter apps, run commands and
+		     switch windows in one list. This replaces the buried
+		     Applications menu as the normal way to start things. -->
+		<keybind key="W-d">
+			<action name="Execute">
+				<command>rofi -show combi -modes combi -combi-modes "window,drun,run"</command>
+			</action>
+		</keybind>
+		<keybind key="W-S-space">
+			<action name="Execute">
+				<command>rofi -show combi -modes combi -combi-modes "window,drun,run"</command>
+			</action>
+		</keybind>
+		<keybind key="W-r">
+			<action name="Execute">
+				<command>rofi -show run</command>
+			</action>
+		</keybind>
+		<!-- File manager: whatever xdg-open maps to for the home folder. -->
+		<keybind key="W-e">
+			<action name="Execute">
+				<command>sh -c 'exec xdg-open "$HOME"'</command>
+			</action>
+		</keybind>
+		<!-- The desktop menu, at the pointer (same as right-clicking the
+		     background). -->
+		<keybind key="W-a">
+			<action name="ShowMenu">
+				<menu>root-menu</menu>
+			</action>
+		</keybind>
+		<!-- Every window on every desktop, for when Alt-Tab is not enough. -->
+		<keybind key="W-S-a">
+			<action name="ShowMenu">
+				<menu>client-list-combined-menu</menu>
+			</action>
+		</keybind>
+		<!-- Keybinding cheatsheet (rofi; Enter replays the selected key).
+		     Super+s is the primary chord: it was the one that proved
+		     reliable in testing. Super+F1 is an alias for the habit,
+		     but some X servers swallow function-key grabs, so do not
+		     rely on it alone. -->
+		<keybind key="W-s">
+			<action name="Execute">
+				<command>openboxKeys</command>
+			</action>
+		</keybind>
+		<keybind key="W-F1">
+			<action name="Execute">
+				<command>openboxKeys</command>
+			</action>
+		</keybind>
+
+		<!-- ================ Windows ================ -->
+		<keybind key="W-q">
+			<action name="Close"/>
+		</keybind>
+		<keybind key="W-S-q">
+			<action name="Close"/>
+		</keybind>
+		<keybind key="A-F4">
+			<action name="Close"/>
+		</keybind>
+		<!-- Maximise / fullscreen. W-f maximises (honours struts), so
+		     "one window full screen" is one keystroke; W-S-f is real
+		     fullscreen for video and PTB. -->
+		<keybind key="W-f">
+			<action name="ToggleMaximize"/>
+		</keybind>
+		<keybind key="W-S-f">
+			<action name="ToggleFullscreen"/>
+		</keybind>
+		<!-- Strip the titlebar and border (i3's border toggle). -->
+		<keybind key="W-c">
+			<action name="ToggleDecorations"/>
+		</keybind>
+		<!-- Window menu: maximise, shade, send to desktop, close... -->
+		<keybind key="W-space">
+			<action name="ShowMenu">
+				<menu>client-menu</menu>
+			</action>
+		</keybind>
+		<!-- Reveal the desktop (hide every window). -->
+		<keybind key="W-S-d">
+			<action name="ToggleShowDesktop"/>
+		</keybind>
+		<!-- Keep a window visible on every desktop (sticky). -->
+		<keybind key="W-S-t">
+			<action name="ToggleOmnipresent"/>
+		</keybind>
+		<!-- Keyboard move/resize: press, nudge with the arrows, Enter to
+		     finish, Escape to cancel. Use this for sizes no tile covers. -->
+		<keybind key="W-m">
+			<action name="Move"/>
+		</keybind>
+		<keybind key="W-C-m">
+			<action name="Resize"/>
+		</keybind>
+
+		<!-- ================ Focus ================ -->
+		<!-- h/j/k/l and the arrows cycle focus in that direction, keeping
+		     the i3 habit. DirectionalCycleWindows wraps around. -->
+		<keybind key="W-h">
+			<action name="DirectionalCycleWindows">
+				<direction>left</direction>
+			</action>
+		</keybind>
+		<keybind key="W-j">
+			<action name="DirectionalCycleWindows">
+				<direction>down</direction>
+			</action>
+		</keybind>
+		<keybind key="W-k">
+			<action name="DirectionalCycleWindows">
+				<direction>up</direction>
+			</action>
+		</keybind>
+		<keybind key="W-l">
+			<action name="DirectionalCycleWindows">
+				<direction>right</direction>
+			</action>
+		</keybind>
+		<keybind key="W-Left">
+			<action name="DirectionalCycleWindows">
+				<direction>left</direction>
+			</action>
+		</keybind>
+		<keybind key="W-Down">
+			<action name="DirectionalCycleWindows">
+				<direction>down</direction>
+			</action>
+		</keybind>
+		<keybind key="W-Up">
+			<action name="DirectionalCycleWindows">
+				<direction>up</direction>
+			</action>
+		</keybind>
+		<keybind key="W-Right">
+			<action name="DirectionalCycleWindows">
+				<direction>right</direction>
+			</action>
+		</keybind>
+		<!-- Classic most-recently-used switcher. -->
+		<keybind key="A-Tab">
+			<action name="NextWindow">
+				<finalactions>
+					<action name="Focus"/>
+					<action name="Raise"/>
+					<action name="Unshade"/>
+				</finalactions>
+			</action>
+		</keybind>
+		<keybind key="A-S-Tab">
+			<action name="PreviousWindow">
+				<finalactions>
+					<action name="Focus"/>
+					<action name="Raise"/>
+					<action name="Unshade"/>
+				</finalactions>
+			</action>
+		</keybind>
+		<keybind key="W-Tab">
+			<action name="NextWindow">
+				<finalactions>
+					<action name="Focus"/>
+					<action name="Raise"/>
+					<action name="Unshade"/>
+				</finalactions>
+			</action>
+		</keybind>
+		<keybind key="W-S-Tab">
+			<action name="PreviousWindow">
+				<finalactions>
+					<action name="Focus"/>
+					<action name="Raise"/>
+					<action name="Unshade"/>
+				</finalactions>
+			</action>
+		</keybind>
+
+		<!-- ================ Tiling (the i3 substitute) ================
+			W-S-arrows      half of the work area (left/right/top/bottom)
+			W-C-arrows      quarter (the four corners)
+			W-C-space       centred, 60% of the work area
+
+			Unmaximize runs first so a binding always works on a
+			maximised window; MoveResizeTo then sets the frame to an exact
+			fraction of the usable area. -->
+		<keybind key="W-S-Left">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>0</x>
+				<y>0</y>
+				<width>50%</width>
+				<height>100%</height>
+			</action>
+		</keybind>
+		<keybind key="W-S-Right">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>50%</x>
+				<y>0</y>
+				<width>50%</width>
+				<height>100%</height>
+			</action>
+		</keybind>
+		<keybind key="W-S-Up">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>0</x>
+				<y>0</y>
+				<width>100%</width>
+				<height>50%</height>
+			</action>
+		</keybind>
+		<keybind key="W-S-Down">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>0</x>
+				<y>50%</y>
+				<width>100%</width>
+				<height>50%</height>
+			</action>
+		</keybind>
+		<!-- Same four halves on h/j/k/l, so the hand never leaves home row:
+		     h = left half, l = right half, k = top half, j = bottom half. -->
+		<keybind key="W-S-h">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>0</x>
+				<y>0</y>
+				<width>50%</width>
+				<height>100%</height>
+			</action>
+		</keybind>
+		<keybind key="W-S-l">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>50%</x>
+				<y>0</y>
+				<width>50%</width>
+				<height>100%</height>
+			</action>
+		</keybind>
+		<keybind key="W-S-k">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>0</x>
+				<y>0</y>
+				<width>100%</width>
+				<height>50%</height>
+			</action>
+		</keybind>
+		<keybind key="W-S-j">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>0</x>
+				<y>50%</y>
+				<width>100%</width>
+				<height>50%</height>
+			</action>
+		</keybind>
+
+		<!-- Quarters: W-C-1..4, reading the digit row like a 2x2 grid
+		     (1 = top-left, 2 = top-right, 3 = bottom-left, 4 =
+		     bottom-right). W-C-space centres a window at 60% when you
+		     want one thing readable without going fullscreen. -->
+		<keybind key="W-C-1">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>0</x>
+				<y>0</y>
+				<width>50%</width>
+				<height>50%</height>
+			</action>
+		</keybind>
+		<keybind key="W-C-2">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>50%</x>
+				<y>0</y>
+				<width>50%</width>
+				<height>50%</height>
+			</action>
+		</keybind>
+		<keybind key="W-C-3">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>0</x>
+				<y>50%</y>
+				<width>50%</width>
+				<height>50%</height>
+			</action>
+		</keybind>
+		<keybind key="W-C-4">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>50%</x>
+				<y>50%</y>
+				<width>50%</width>
+				<height>50%</height>
+			</action>
+		</keybind>
+		<keybind key="W-C-space">
+			<action name="Unmaximize">
+				<direction>both</direction>
+			</action>
+			<action name="MoveResizeTo">
+				<x>center</x>
+				<y>center</y>
+				<width>60%</width>
+				<height>60%</height>
+			</action>
+		</keybind>
+
+		<!-- ================ Desktops ================ -->
+		<keybind key="W-1"><action name="GoToDesktop"><to>1</to></action></keybind>
+		<keybind key="W-2"><action name="GoToDesktop"><to>2</to></action></keybind>
+		<keybind key="W-3"><action name="GoToDesktop"><to>3</to></action></keybind>
+		<keybind key="W-4"><action name="GoToDesktop"><to>4</to></action></keybind>
+		<keybind key="W-5"><action name="GoToDesktop"><to>5</to></action></keybind>
+		<keybind key="W-6"><action name="GoToDesktop"><to>6</to></action></keybind>
+		<keybind key="W-7"><action name="GoToDesktop"><to>7</to></action></keybind>
+		<keybind key="W-8"><action name="GoToDesktop"><to>8</to></action></keybind>
+		<keybind key="W-9"><action name="GoToDesktop"><to>9</to></action></keybind>
+		<keybind key="W-0"><action name="GoToDesktop"><to>10</to></action></keybind>
+
+		<!-- Send the focused window to a desktop without following it. -->
+		<keybind key="W-S-1"><action name="SendToDesktop"><to>1</to><follow>no</follow></action></keybind>
+		<keybind key="W-S-2"><action name="SendToDesktop"><to>2</to><follow>no</follow></action></keybind>
+		<keybind key="W-S-3"><action name="SendToDesktop"><to>3</to><follow>no</follow></action></keybind>
+		<keybind key="W-S-4"><action name="SendToDesktop"><to>4</to><follow>no</follow></action></keybind>
+		<keybind key="W-S-5"><action name="SendToDesktop"><to>5</to><follow>no</follow></action></keybind>
+		<keybind key="W-S-6"><action name="SendToDesktop"><to>6</to><follow>no</follow></action></keybind>
+		<keybind key="W-S-7"><action name="SendToDesktop"><to>7</to><follow>no</follow></action></keybind>
+		<keybind key="W-S-8"><action name="SendToDesktop"><to>8</to><follow>no</follow></action></keybind>
+		<keybind key="W-S-9"><action name="SendToDesktop"><to>9</to><follow>no</follow></action></keybind>
+		<keybind key="W-S-0"><action name="SendToDesktop"><to>10</to><follow>no</follow></action></keybind>
+
+		<!-- Walk the desktop list without counting. -->
+		<keybind key="W-comma"><action name="GoToDesktop"><to>previous</to></action></keybind>
+		<keybind key="W-period"><action name="GoToDesktop"><to>next</to></action></keybind>
+		<keybind key="W-S-comma"><action name="SendToDesktop"><to>previous</to></action></keybind>
+		<keybind key="W-S-period"><action name="SendToDesktop"><to>next</to></action></keybind>
+		<!-- Openbox's default Ctrl+Alt arrows still work. -->
+		<keybind key="C-A-Left"><action name="GoToDesktop"><to>left</to></action></keybind>
+		<keybind key="C-A-Right"><action name="GoToDesktop"><to>right</to></action></keybind>
+
+		<!-- ================ Session ================ -->
+		<!-- Reload rc.xml/menu.xml without touching running programs. -->
+		<keybind key="W-S-c">
+			<action name="Reconfigure"/>
+		</keybind>
+		<!-- Restart Openbox itself (theme/decoration changes); windows
+		     survive. -->
+		<keybind key="W-S-r">
+			<action name="Restart"/>
+		</keybind>
+		<!-- End the X session, after a yes/no prompt. Openbox's Exit
+		     action makes lightdm's openbox-session return to the greeter. -->
+		<keybind key="W-S-e">
+			<action name="Execute">
+				<command>sh -c 'if xmessage -center -buttons "Cancel:1,Log out:0" "End the X session?"; then openbox --exit; fi'</command>
+			</action>
+		</keybind>
+		<!-- Screen lock, the same chord as i3 (Ctrl+Super+Shift+l).
+		     Uses the dotfiles wallpaper when it exists, black otherwise. -->
+		<keybind key="C-W-S-l">
+			<action name="Execute">
+				<command>sh -c 'img="$HOME/.dotfiles/terminals/nord.png"; if [ -r "$img" ]; then exec i3lock -c 000000 -i "$img"; else exec i3lock -c 000000; fi'</command>
+			</action>
+		</keybind>
+
+		<!-- ================ Screenshots ================ -->
+		<!-- flameshot: full screen to PNG, or a region to the clipboard
+		     and a file. Missing flameshot simply does nothing. -->
+		<keybind key="Print">
+			<action name="Execute">
+				<command>sh -c 'exec flameshot full -p "$HOME/Pictures/Screenshots"'</command>
+			</action>
+		</keybind>
+		<keybind key="W-Print">
+			<action name="Execute">
+				<command>flameshot gui</command>
+			</action>
+		</keybind>
+		<keybind key="A-Print">
+			<action name="Execute">
+				<command>flameshot gui</command>
+			</action>
+		</keybind>
+
+		<!-- ================ Media keys ================ -->
+		<keybind key="XF86AudioRaiseVolume">
+			<action name="Execute">
+				<command>pactl set-sink-volume @DEFAULT_SINK@ +5%</command>
+			</action>
+		</keybind>
+		<keybind key="XF86AudioLowerVolume">
+			<action name="Execute">
+				<command>pactl set-sink-volume @DEFAULT_SINK@ -5%</command>
+			</action>
+		</keybind>
+		<keybind key="XF86AudioMute">
+			<action name="Execute">
+				<command>pactl set-sink-mute @DEFAULT_SINK@ toggle</command>
+			</action>
+		</keybind>
+		<keybind key="XF86AudioMicMute">
+			<action name="Execute">
+				<command>pactl set-source-mute @DEFAULT_SOURCE@ toggle</command>
+			</action>
+		</keybind>
+		<keybind key="XF86AudioPlay">
+			<action name="Execute">
+				<command>playerctl play-pause</command>
+			</action>
+		</keybind>
+		<keybind key="XF86AudioNext">
+			<action name="Execute">
+				<command>playerctl next</command>
+			</action>
+		</keybind>
+		<keybind key="XF86AudioPrev">
+			<action name="Execute">
+				<command>playerctl previous</command>
+			</action>
+		</keybind>
+		<keybind key="XF86MonBrightnessUp">
+			<action name="Execute">
+				<command>brightnessctl set +10%</command>
+			</action>
+		</keybind>
+		<keybind key="XF86MonBrightnessDown">
+			<action name="Execute">
+				<command>brightnessctl set 10%-</command>
+			</action>
+		</keybind>
+	</keyboard>
+
+	<!--
+		====================================================================
+		MOUSE
+		====================================================================
+		Titlebar: drag to move, double-click to maximise, wheel to shade.
+		Inside a window: hold Super and drag to move (Super+right-drag to
+		resize) — the floating-modifier trick from i3, so a window can be
+		grabbed anywhere, not only by its titlebar.
+		Desktop: right-click opens the menu, wheel switches desktops.
+	-->
+	<mouse>
+		<dragThreshold>1</dragThreshold>
+		<doubleClickTime>500</doubleClickTime>
+		<screenEdgeWarpTime>400</screenEdgeWarpTime>
+		<screenEdgeWarpMouse>false</screenEdgeWarpMouse>
+
+		<context name="Frame">
+			<mousebind button="A-Left" action="Press">
+				<action name="Focus"/>
+				<action name="Raise"/>
+			</mousebind>
+			<mousebind button="A-Left" action="Drag">
+				<action name="Move"/>
+			</mousebind>
+			<mousebind button="A-Right" action="Drag">
+				<action name="Resize"/>
+			</mousebind>
+			<mousebind button="A-Middle" action="Press">
+				<action name="Lower"/>
+				<action name="FocusToBottom"/>
+				<action name="Unfocus"/>
+			</mousebind>
+			<!-- Super+left/right drag anywhere on the frame. -->
+			<mousebind button="W-Left" action="Drag">
+				<action name="Move"/>
+			</mousebind>
+			<mousebind button="W-Right" action="Drag">
+				<action name="Resize"/>
+			</mousebind>
+			<mousebind button="A-Up" action="Click">
+				<action name="GoToDesktop"><to>previous</to></action>
+			</mousebind>
+			<mousebind button="A-Down" action="Click">
+				<action name="GoToDesktop"><to>next</to></action>
+			</mousebind>
+		</context>
+
+		<context name="Titlebar">
+			<mousebind button="Left" action="Drag">
+				<action name="Move"/>
+			</mousebind>
+			<mousebind button="Left" action="DoubleClick">
+				<action name="ToggleMaximize"/>
+			</mousebind>
+			<mousebind button="Up" action="Click">
+				<action name="if">
+					<shaded>no</shaded>
+					<then>
+						<action name="Shade"/>
+						<action name="FocusToBottom"/>
+						<action name="Unfocus"/>
+						<action name="Lower"/>
+					</then>
+				</action>
+			</mousebind>
+			<mousebind button="Down" action="Click">
+				<action name="if">
+					<shaded>yes</shaded>
+					<then>
+						<action name="Unshade"/>
+						<action name="Raise"/>
+					</then>
+				</action>
+			</mousebind>
+		</context>
+
+		<context name="Titlebar Top Right Bottom Left TLCorner TRCorner BRCorner BLCorner">
+			<mousebind button="Left" action="Press">
+				<action name="Focus"/>
+				<action name="Raise"/>
+				<action name="Unshade"/>
+			</mousebind>
+			<mousebind button="Middle" action="Press">
+				<action name="Lower"/>
+				<action name="FocusToBottom"/>
+				<action name="Unfocus"/>
+			</mousebind>
+			<mousebind button="Right" action="Press">
+				<action name="Focus"/>
+				<action name="Raise"/>
+				<action name="ShowMenu">
+					<menu>client-menu</menu>
+				</action>
+			</mousebind>
+		</context>
+
+		<context name="TRCorner BRCorner TLCorner BLCorner">
+			<mousebind button="Left" action="Drag">
+				<action name="Resize"/>
+			</mousebind>
+		</context>
+
+		<context name="Client">
+			<mousebind button="Left" action="Press">
+				<action name="Focus"/>
+				<action name="Raise"/>
+			</mousebind>
+			<mousebind button="Middle" action="Press">
+				<action name="Focus"/>
+				<action name="Raise"/>
+			</mousebind>
+			<mousebind button="Right" action="Press">
+				<action name="Focus"/>
+				<action name="Raise"/>
+			</mousebind>
+			<mousebind button="W-Left" action="Drag">
+				<action name="Move"/>
+			</mousebind>
+			<mousebind button="W-Right" action="Drag">
+				<action name="Resize"/>
+			</mousebind>
+		</context>
+
+		<context name="Maximize">
+			<mousebind button="Left" action="Press">
+				<action name="Focus"/>
+				<action name="Raise"/>
+				<action name="Unshade"/>
+			</mousebind>
+			<mousebind button="Left" action="Click">
+				<action name="ToggleMaximize"/>
+			</mousebind>
+			<mousebind button="Middle" action="Click">
+				<action name="ToggleMaximize">
+					<direction>vertical</direction>
+				</action>
+			</mousebind>
+			<mousebind button="Right" action="Click">
+				<action name="ToggleMaximize">
+					<direction>horizontal</direction>
+				</action>
+			</mousebind>
+		</context>
+
+		<context name="Close">
+			<mousebind button="Left" action="Press">
+				<action name="Focus"/>
+				<action name="Raise"/>
+				<action name="Unshade"/>
+			</mousebind>
+			<mousebind button="Left" action="Click">
+				<action name="Close"/>
+			</mousebind>
+		</context>
+
+		<context name="Iconify">
+			<mousebind button="Left" action="Click">
+				<action name="Iconify"/>
+			</mousebind>
+		</context>
+
+		<context name="Shade">
+			<mousebind button="Left" action="Click">
+				<action name="ToggleShade"/>
+			</mousebind>
+		</context>
+
+		<context name="Desktop">
+			<!-- Wheel over the background walks the desktop list. -->
+			<mousebind button="Up" action="Click">
+				<action name="GoToDesktop"><to>previous</to></action>
+			</mousebind>
+			<mousebind button="Down" action="Click">
+				<action name="GoToDesktop"><to>next</to></action>
+			</mousebind>
+			<mousebind button="Left" action="Press">
+				<action name="Focus"/>
+				<action name="Raise"/>
+			</mousebind>
+			<!-- Right-click the background: the menu. -->
+			<mousebind button="Right" action="Click">
+				<action name="ShowMenu">
+					<menu>root-menu</menu>
+				</action>
+			</mousebind>
+		</context>
+
+		<context name="Root">
+			<mousebind button="Right" action="Click">
+				<action name="ShowMenu">
+					<menu>root-menu</menu>
+				</action>
+			</mousebind>
+			<mousebind button="Middle" action="Click">
+				<action name="ShowMenu">
+					<menu>client-list-combined-menu</menu>
+				</action>
+			</mousebind>
+		</context>
+	</mouse>
+
+	<!--
+		====================================================================
+		MENUS
+		====================================================================
+	-->
+	<menu>
+		<!-- No /var/lib/openbox/debian-menu.xml: the XDG applications
+		     submenu in menu.xml is generated from .desktop files instead,
+		     so it is complete and needs no maintenance. -->
+		<file>menu.xml</file>
+		<hideDelay>200</hideDelay>
+		<middle>no</middle>
+		<submenuShowDelay>100</submenuShowDelay>
+		<submenuHideDelay>400</submenuHideDelay>
+		<showIcons>yes</showIcons>
+		<manageDesktops>yes</manageDesktops>
+	</menu>
+
+	<!--
+		====================================================================
+		PER-APPLICATION RULES
+		====================================================================
+		Openbox has no tiling mode, so i3's `for_window ... floating
+		enable` rules have no equivalent here: every window is already
+		free-floating. What remains useful is removing decorations from
+		windows that draw their own (Psychtoolbox / MATLAB-GL) and giving
+		dialogs and utility windows sensible focus behaviour.
+
+		Matching uses shell wildcards on the WM_NAME/class reported by
+		`obxprop`; a rule can set only the fields it lists.
+	-->
+	<applications>
+		<!-- Psychtoolbox opens an undecorated fullscreen window; a
+		     titlebar would eat pixels that the experiment calibrates
+		     against. -->
+		<application name="PTB Onscreen Window">
+			<decor>no</decor>
+		</application>
+		<!-- MATLAB's OpenGL canvas under PTB/GLEE. -->
+		<application class="Matlab-GLEE">
+			<decor>no</decor>
+		</application>
+		<!-- Openbox gives splash screens no focus by default; be explicit
+		     so MATLAB's splash never steals the keyboard. -->
+		<application type="splash">
+			<focus>no</focus>
+		</application>
+	</applications>
+</openbox_config>

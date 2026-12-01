@@ -1,0 +1,33 @@
+# =============================================================================
+# Openbox session environment
+# =============================================================================
+# openbox-session sources this file with /bin/sh *before* starting Openbox, so
+# it must stay POSIX-sh compatible (no bash arrays, no `local`). Variables set
+# here are inherited by every program Openbox launches from rc.xml or menu.xml.
+#
+# Installed by `mise bootstrap` to ~/.config/openbox/environment from
+# ~/.dotfiles/tiling/openbox/environment.
+# =============================================================================
+
+# Openbox's Execute action and menu pipe menus use g_spawn, not a login shell:
+# they inherit this PATH and never read ~/.zshrc. ~/bin must therefore be here
+# or `openboxKeys` and `openbox-xdgmenu` are "command not found".
+case ":$PATH:" in
+	*":$HOME/bin:"*) ;;
+	*) PATH="$HOME/bin:$PATH" ;;
+esac
+export PATH
+
+# Tell applications (and our own scripts) which desktop they are running on.
+# Some toolkits look for "OPENBOX" to skip GNOME/KDE-only services.
+XDG_CURRENT_DESKTOP=OPENBOX
+export XDG_CURRENT_DESKTOP
+
+# Session bus: lightdm runs openbox-session directly, without the Xsession
+# dbus-launch wrapper, so on a bare login there may be no session bus yet and
+# dbus-aware applets (nm-applet, blueman, keyring) would fail. If one is
+# already present, leave it alone.
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-launch >/dev/null 2>&1; then
+	eval "$(dbus-launch --sh-syntax --exit-with-session)"
+	export DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID
+fi

@@ -24,6 +24,19 @@
 "~/.config/polybar/launch.sh" = "~/.dotfiles/tiling/polybar.sh"
 "~/.config/sway/config" = "~/.dotfiles/tiling/swayconfig"
 
+# Openbox: a floating fallback for when a tiling WM gets in the way. The
+# keymap mirrors i3config; see tiling/openbox/README.md. The two helpers are
+# linked into ~/bin because Openbox's Execute action and its menu pipe menus
+# run without a login shell and rely on the PATH set in
+# tiling/openbox/environment.
+"~/.config/openbox/rc.xml" = "~/.dotfiles/tiling/openbox/rc.xml"
+"~/.config/openbox/menu.xml" = "~/.dotfiles/tiling/openbox/menu.xml"
+"~/.config/openbox/autostart" = "~/.dotfiles/tiling/openbox/autostart"
+"~/.config/openbox/environment" = "~/.dotfiles/tiling/openbox/environment"
+"~/.config/picom/picom.conf" = "~/.dotfiles/tiling/openbox/picom.conf"
+"~/bin/openboxKeys" = "~/.dotfiles/bin/openboxKeys.py"
+"~/bin/openbox-xdgmenu" = "~/.dotfiles/bin/openbox-xdgmenu.py"
+
 # --- Xresources -------------------------------------------------------------
 # 100 dpi default; HiDPI hosts (cog5, cog-WS1, cog6) select the `hidpi`
 # environment in ~/.config/mise/miserc.local.toml, which replaces this entry
@@ -61,6 +74,26 @@
 "apt:rofi" = "latest"
 "apt:feh" = "latest"
 "apt:xdotool" = "latest"
+"apt:wmctrl" = "latest"
+# Openbox desktop (tiling/openbox). openbox itself provides the Breeze-ob
+# theme rc.xml asks for; obconf/lxappearance are the GUI settings tools;
+# picom adds shadows, polybar the bar + system tray; dunst notifications;
+# lxpolkit is the authentication agent `systemctl reboot` from the menu needs;
+# python3-xdg lets openbox-xdg-autostart run the XDG autostart entries
+# (nm-applet, blueman, keyring); xss-lock/i3lock are the screen lock.
+"apt:openbox" = "latest"
+"apt:obconf" = "latest"
+"apt:lxappearance" = "latest"
+"apt:picom" = "latest"
+"apt:polybar" = "latest"
+"apt:dunst" = "latest"
+"apt:lxpolkit" = "latest"
+"apt:python3-xdg" = "latest"
+"apt:flameshot" = "latest"
+"apt:x11-utils" = "latest"
+"apt:x11-xserver-utils" = "latest"
+"apt:xss-lock" = "latest"
+"apt:i3lock" = "latest"
 "apt:figlet" = "latest"
 "apt:jq" = "latest"
 "apt:ansiweather" = "latest"
