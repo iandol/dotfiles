@@ -1,0 +1,56 @@
+# =============================================================================
+# unity-greeter (LightDM login screen) — GSettings defaults override
+# =============================================================================
+# This version of unity-greeter has no config file: the /etc/lightdm/
+# unity-greeter.conf recipe you find online is stale (the binary contains no
+# .conf path at all). Every option is a GSettings key under
+# /com/canonical/unity-greeter/, so the system-wide way to set them is a
+# schema override like this one.
+#
+# Install (root, once):
+#   sudo install -m644 tiling/lightdm/unity-greeter.gschema.override \
+#        /usr/share/glib-2.0/schemas/99_unity-greeter.gschema.override
+#   sudo glib-compile-schemas /usr/share/glib-2.0/schemas
+#
+# Preview in the running session, no restart and no logout:
+#   unity-greeter --test-mode
+#
+# Revert: delete the override file, re-run glib-compile-schemas, restart lightdm.
+# =============================================================================
+
+[com.canonical.unity-greeter]
+
+# --- background --------------------------------------------------------------
+# Path to an image readable by the `lightdm` user, or a colour. Home
+# directories are usually 755, so a file under ~/.dotfiles works; a file in a
+# locked-down folder would not. draw-user-backgrounds would otherwise paint the
+# logged-in user's own wallpaper on top; both are off so this one image wins
+# for every user.
+background='/home/cog5/.dotfiles/terminals/everforest.jpg'
+background-color='#2C001E'
+draw-user-backgrounds=false
+draw-grid=false
+
+# --- text size ---------------------------------------------------------------
+# The greeter starts before ~/.xprofile runs, so it does not inherit the
+# session's 150 dpi: Xft falls back to 96 and the login box looks half size on
+# a 4K panel. xft-dpi fixes that; font-name is in points and follows it, so
+# keep it the same as the desktop (11) or bump it for a chunkier login screen.
+xft-dpi=150.0
+font-name='Ubuntu 11'
+xft-antialias=true
+xft-hintstyle='hintfull'
+xft-rgba='rgb'
+
+# --- theme -------------------------------------------------------------------
+# Any GTK3 theme and icon theme installed system-wide — there is no such thing
+# as a "lightdm theme" package for this greeter. Yaru ships with Ubuntu; after
+# `apt install arc-theme papirus-icon-theme` you could use 'Arc-Dark' and
+# 'Papirus-Dark' here instead. A missing theme silently falls back to Adwaita.
+theme-name='Yaru-dark'
+icon-theme-name='Yaru-dark'
+
+# --- clutter -----------------------------------------------------------------
+show-hostname=false
+onscreen-keyboard=false
+play-ready-sound=false
