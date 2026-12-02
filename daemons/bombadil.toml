@@ -1,8 +1,0 @@
-# Converted from rotz daemons/dot.yaml
-# All entries are macOS-only: `bombadil link -p darwin`
-
-[profiles.daemons-darwin.dots]
-dotfilesSync = { source = "daemons/dotfilesSync.plist", target = "Library/LaunchAgents/dotfilesSync.plist" }
-processPandocJSON = { source = "daemons/processPandocJSON.plist", target = "Library/LaunchAgents/processPandocJSON.plist" }
-syncBookends = { source = "daemons/syncBookends.plist", target = "Library/LaunchAgents/syncBookends.plist" }
-setenv-XDG-CONFIG-HOME = { source = "daemons/setenv_XDG_CONFIG_HOME.plist", target = "Library/LaunchAgents/setenv_XDG_CONFIG_HOME.plist" }
