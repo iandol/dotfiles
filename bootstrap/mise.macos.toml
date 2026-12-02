@@ -38,6 +38,40 @@
 "~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "~/.dotfiles/tools/clash.yaml"
 
 # -----------------------------------------------------------------------------
+# Bootstrap — macOS
+# -----------------------------------------------------------------------------
+
+[bootstrap.macos]
+command_line_tools = true
+
+[bootstrap.settings.macos.dock]
+autohide = true
+orientation = "bottom"
+
+[bootstrap.settings.macos.finder]
+show_all_files = true
+show_pathbar = true
+sort_folders_first = true
+fn_state = true
+
+[bootstrap.settings.macos.keyboard]
+key_repeat = 2
+initial_key_repeat = 15
+
+[bootstrap.settings.macos.trackpad]
+tap_to_click = true
+
+[bootstrap.settings.macos.defaults]
+"com.apple.screencapture" = { type = "png", "disable-shadow" = false }
+
+[bootstrap.settings.macos.login_items]
+apps = [
+  "/Applications/Bitwarden.app",
+  "/Applications/BetterTouchTool.app",
+  "/Applications/Alfred 6.app",
+]
+
+# -----------------------------------------------------------------------------
 # Homebrew
 # -----------------------------------------------------------------------------
 
