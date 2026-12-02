@@ -16,6 +16,25 @@ on gnome-look that advertise LightDM are almost all for `lightdm-webkit2-greeter
 (unmaintained HTML/CSS greeters, not in this distribution's repositories).
 `lightdm-slick-greeter` is not packaged here either.
 
+## Which greeter is "the default"?
+
+LightDM ships no greeter of its own: the `lightdm` package depends on
+`lightdm-gtk-greeter | lightdm-greeter` (a virtual package), so a greeter must
+be installed. Ubuntu's default is unity-greeter only because that package ships
+`/usr/share/lightdm/lightdm.conf.d/50-unity-greeter.conf` with
+`greeter-session=unity-greeter`. On a plain Debian install the dependency
+resolves to `lightdm-gtk-greeter` instead — that is the upstream-default-looking
+one.
+
+`lightdm --show-config` prints the merged config and a legend of where each
+value came from; the order below is the load order, later wins:
+
+```
+/usr/share/lightdm/lightdm.conf.d/*.conf     (packages)
+/etc/lightdm/lightdm.conf.d/*.conf           (admin)
+/etc/lightdm/lightdm.conf                    (admin, wins over both)
+```
+
 ## Preview without touching the live session
 
 ```sh
@@ -68,6 +87,33 @@ sudo systemctl restart lightdm
 `lightdm-gtk-greeter-settings` is a GUI for the same file. Revert by deleting
 `/etc/lightdm/lightdm.conf.d/60-greeter.conf` and restarting lightdm; the
 installed `unity-greeter` takes over again.
+
+## Removing unity-greeter
+
+It can go, and apt does the safe thing. `lightdm` needs *a* greeter, and
+`unity-greeter` provides the virtual `lightdm-greeter`; `lightdm-gtk-greeter`
+also satisfies it, so apt installs the GTK greeter in the same transaction
+rather than dragging lightdm out:
+
+```sh
+sudo apt-get -s remove unity-greeter     # preview: 1 to install, 1 to remove
+sudo apt remove unity-greeter            # lightdm-gtk-greeter comes in
+sudo apt autoremove                      # unity-settings-daemon, indicator-*
+```
+
+`greeter-session` then comes from the GTK greeter's own
+`/usr/share/lightdm/lightdm.conf.d/60-lightdm-gtk-greeter.conf`, so no manual
+`greeter-session=` line is needed. Install `lightdm-gtk-greeter`'s config file
+*after* the package, since the package ships one of its own:
+
+```sh
+sudo install -m644 tiling/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/
+```
+
+unity-greeter is the only reverse-dependency of `unity-settings-daemon`, which
+in turn is what pulls the Unity indicator stack; on an i3/openbox machine none
+of that is used, so `autoremove` is safe here. Check first if in doubt:
+`apt-cache rdepends --installed unity-settings-daemon`.
 
 ## Switching themes
 
