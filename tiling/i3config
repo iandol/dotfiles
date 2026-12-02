@@ -22,8 +22,20 @@ exec --no-startup-id dex --autostart --environment i3
 # scaling for X
 exec --no-startup-id xrdb -merge ~/.Xresources
 
+ # PolicyKit agent
+# Without a polkit agent, GUI authentication silently fails: `systemctl
+# reboot` from the menu, Synaptic, mounting a disk, and anything else asking
+# for a password. lxpolkit is the smallest agent that works with Openbox.
+exec --no-startup-id command -v lxpolkit && lxpolkit
+
+# Compositor 
+# Shadows, fading and per-window opacity. `-b` detaches, so it never blocks the
+# rest of the session. `unredir-if-possible` in picom.conf hands fullscreen
+# windows straight to the GPU (no vsync lag in video or Psychtoolbox).
+exec --no-startup-id command -v picom && picom -b --config "$HOME/.config/picom/picom.conf"
+
 # wallpaper
-exec --no-startup-id /usr/bin/feh --bg-fill "$HOME/.dotfiles/terminals/everforest.jpg"
+exec --no-startup-id command -v /usr/bin/feh && /usr/bin/feh --bg-fill "$HOME/.dotfiles/terminals/everforest.jpg"
 
 # bluetooth only if blueman is installed
 exec --no-startup-id command -v /usr/bin/blueman-applet && /usr/bin/blueman-applet

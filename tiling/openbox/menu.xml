@@ -41,6 +41,11 @@
 	<menu id="root-menu" label="Openbox">
 		<!-- ================ Everyday ================ -->
 		<item label="Terminal">
+		<action name="Execute">
+			<command>sh -c 'exec /usr/bin/ptyxis'</command>
+			</action>
+		</item>
+		<item label="Kitty">
 			<action name="Execute">
 				<command>sh -c 'exec kitty --single-instance --directory "$HOME"'</command>
 			</action>
