@@ -42,7 +42,7 @@
 		<!-- ================ Everyday ================ -->
 		<item label="Terminal">
 		<action name="Execute">
-			<command>sh -c 'exec /usr/bin/ptyxis'</command>
+			<command>ptyxis</command>
 			</action>
 		</item>
 		<item label="Kitty">
@@ -50,7 +50,7 @@
 				<command>sh -c 'exec kitty --single-instance --directory "$HOME"'</command>
 			</action>
 		</item>
-		<item label="Launch… (rofi)">
+		<item label="Launch…">
 			<action name="Execute">
 				<command>rofi -show combi -modes combi -combi-modes "window,drun,run"</command>
 			</action>
@@ -65,27 +65,27 @@
 		<menu id="places-menu" label="Places">
 			<item label="Home">
 				<action name="Execute">
-					<command>sh -c 'exec xdg-open "$HOME"'</command>
+					<command>sh -c 'exec nautilus "$HOME"'</command>
 				</action>
 			</item>
 			<item label="Code">
 				<action name="Execute">
-					<command>sh -c 'exec xdg-open "$HOME/Code"'</command>
+					<command>sh -c 'exec nautilus "$HOME/Code"'</command>
 				</action>
 			</item>
 			<item label="Documents">
 				<action name="Execute">
-					<command>sh -c 'exec xdg-open "$HOME/Documents"'</command>
+					<command>sh -c 'exec nautilus "$HOME/Documents"'</command>
 				</action>
 			</item>
 			<item label="Downloads">
 				<action name="Execute">
-					<command>sh -c 'exec xdg-open "$HOME/Downloads"'</command>
+					<command>sh -c 'exec nautilus "$HOME/Downloads"'</command>
 				</action>
 			</item>
 			<item label="Pictures">
 				<action name="Execute">
-					<command>sh -c 'exec xdg-open "$HOME/Pictures"'</command>
+					<command>sh -c 'exec nautilus "$HOME/Pictures"'</command>
 				</action>
 			</item>
 		</menu>
@@ -161,7 +161,7 @@
 			</item>
 			<item label="This desktop, explained">
 				<action name="Execute">
-					<command>sh -c 'exec kitty -e less "$HOME/.dotfiles/tiling/openbox/README.md"'</command>
+					<command>sh -c 'exec kitty --hold less "$HOME/.dotfiles/tiling/openbox/README.md"'</command>
 				</action>
 			</item>
 			<!-- Edits the dotfiles copy on purpose: writing through the
@@ -179,7 +179,7 @@
 			</item>
 			<item label="Openbox documentation (web)">
 				<action name="Execute">
-					<command>xdg-open http://openbox.org/wiki/Help:Configuration</command>
+					<command>xdg-open http://openbox.org/wiki/</command>
 				</action>
 			</item>
 		</menu>

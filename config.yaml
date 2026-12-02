@@ -1,8 +1,0 @@
-# rotz config (rotz is a dotfiles manager)
-# Flat keys: this file is both the user config (~/.config/rotz/config.yaml
-# symlinks here) and the repo defaults. Flat keys act as the "global" profile;
-# add `linux:` / `darwin:` sections for OS-specific overrides.
-dotfiles: ~/.dotfiles
-link_type: 'Symbolic'
-variables:
-  mytheme: 'catppuccin-frappe'
