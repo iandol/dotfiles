@@ -10,13 +10,29 @@
 # =============================================================================
 
 # Openbox's Execute action and menu pipe menus use g_spawn, not a login shell:
-# they inherit this PATH and never read ~/.zshrc. ~/bin must therefore be here
-# or `openboxKeys` and `openbox-xdgmenu` are "command not found".
-case ":$PATH:" in
-	*":$HOME/bin:"*) ;;
-	*) PATH="$HOME/bin:$PATH" ;;
-esac
+# they inherit this PATH and never read ~/.zshrc. Without these entries the
+# menu's "Edit this menu" runs `kitty -e nvim` and kitty reports
+# "nvim: command not found", even though nvim works in a terminal.
+#
+#   ~/bin                       our helpers: openboxKeys, openbox-xdgmenu
+#   ~/.local/share/mise/shims   every mise-managed tool: nvim, node, python…
+#   ~/.local/bin                apps installed outside apt: kitty, mise itself
+#
+# Prepending in this order leaves ~/bin first; entries already present are left
+# where they are, so the PATH never grows duplicates when this is re-sourced.
+for extra in "$HOME/.local/bin" "$HOME/.local/share/mise/shims" "$HOME/bin"; do
+	case ":$PATH:" in
+		*":$extra:"*) ;;
+		*) PATH="$extra:$PATH" ;;
+	esac
+done
 export PATH
+
+# GUI programs that shell out for an editor (git commit, crontab, systemctl
+# edit) get the same nvim the terminal uses.
+EDITOR=nvim
+VISUAL=nvim
+export EDITOR VISUAL
 
 # Tell applications (and our own scripts) which desktop they are running on.
 # Some toolkits look for "OPENBOX" to skip GNOME/KDE-only services.
