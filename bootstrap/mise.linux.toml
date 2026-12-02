@@ -45,6 +45,12 @@
 # ~/.Xresources (mise dot edit ~/.Xresources opens it).
 "~/.Xresources" = { source = "~/.dotfiles/tiling/Xresources.tmpl", mode = "template" }
 
+# --- X session --------------------------------------------------------------
+# ~/.xprofile is sourced by /usr/sbin/lightdm-session before the window manager
+# starts: it loads Xresources and syncs the X server's dpi with Xft.dpi, which
+# is what polybar's `dpi = -1` reads.
+"~/.xprofile" = "~/.dotfiles/tiling/xprofile"
+
 # --- clash-verge ------------------------------------------------------------
 "~/.local/share/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "~/.dotfiles/tools/clash.yaml"
 

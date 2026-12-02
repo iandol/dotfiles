@@ -1,0 +1,54 @@
+# =============================================================================
+# X session profile — sourced by /usr/sbin/lightdm-session
+# =============================================================================
+# lightdm runs every X session through /usr/sbin/lightdm-session, which sources
+# this file (after /etc/profile and ~/.profile, before ~/.xprofile is done with),
+# then merges ~/.Xresources, loads keymaps and the Xsession.d scripts, and
+# finally execs the session command (openbox-session, i3, ...). So everything
+# here runs before the window manager and before any client maps a window.
+#
+# That ordering matters for dpi: toolkits read it once, at startup. Running
+# `xrandr --dpi` in a terminal later only changes what the server reports from
+# then on — already-open windows are not rescaled.
+# =============================================================================
+
+# X resources. lightdm-session merges ~/.Xresources itself two steps later;
+# doing it here as well costs nothing and covers a bare `startx`, an xinitrc or
+# a session that does not go through lightdm. Guarded on DISPLAY and silenced
+# because lightdm shows an error dialog for anything this file writes to
+# stderr, and an unreachable display is not worth one.
+if [ -n "${DISPLAY:-}" ] && [ -r "$HOME/.Xresources" ] &&
+	command -v xrdb >/dev/null 2>&1; then
+	xrdb -merge "$HOME/.Xresources" 2>/dev/null
+fi
+
+# Make the X server report the same dpi as Xft.dpi.
+#
+# Xft.dpi (rendered per host by mise into ~/.Xresources) is what GTK, Qt and
+# Xft use, but some things read the *server's* resolution instead — polybar
+# with `dpi = -1` is the one that matters here. On this machine the server
+# reports 96 dpi regardless of the panel (Xorg derives a synthetic screen size),
+# so without this polybar renders its fonts at 96 dpi while everything else
+# uses 150.
+#
+# The value is taken from ~/.Xresources rather than written twice: change the
+# template (tiling/Xresources.tmpl) and both follow on the next login.
+#
+# Note: a later resolution change (xrandr --auto, `--mode`, monitor hotplug)
+# resets the reported mm size, so re-run this line after any such command.
+if [ -n "${DISPLAY:-}" ] && command -v xrandr >/dev/null 2>&1 &&
+	[ -r "$HOME/.Xresources" ]; then
+	dpi=$(awk -F: '
+		/^Xft\.dpi:/ {
+			gsub(/[[:space:]]/, "", $2)
+			print int($2)
+			exit
+		}' "$HOME/.Xresources")
+	if [ -n "${dpi:-}" ]; then
+		xrandr --dpi "$dpi" >/dev/null 2>&1
+	fi
+fi
+
+# Leave $? clean: lightdm ignores it, but a sourced file should not leave an
+# error status behind for whatever runs next.
+:
