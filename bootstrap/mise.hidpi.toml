@@ -1,8 +1,13 @@
 # =============================================================================
 # HiDPI hosts — MISE_ENV=hidpi (set in ~/.config/mise/miserc.local.toml)
 # =============================================================================
-# A selected environment overrides the platform files, so this entry replaces
-# the 100 dpi ~/.Xresources declared in mise.linux.toml.
-
-[dotfiles]
-"~/.Xresources" = "~/.dotfiles/tiling/Xresources150"
+# This file used to override ~/.Xresources with a second, 150 dpi copy. There
+# is now one template, tiling/Xresources.tmpl, and it reads the selected
+# environment itself:
+#
+#   Xft.dpi: {% if mise_env is defined and "hidpi" in mise_env %}150{% else %}100{% endif %}
+#
+# so no [dotfiles] entry is needed here. Keep the file and the `env = ["hidpi"]`
+# line in miserc.local.toml: being a selected environment is exactly what the
+# template tests for. Machine-specific dotfiles still belong here, and a local
+# config always wins over the platform files.

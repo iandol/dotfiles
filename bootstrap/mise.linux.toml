@@ -38,10 +38,12 @@
 "~/bin/openbox-xdgmenu" = "~/.dotfiles/bin/openbox-xdgmenu.py"
 
 # --- Xresources -------------------------------------------------------------
-# 100 dpi default; HiDPI hosts (cog5, cog-WS1, cog6) select the `hidpi`
-# environment in ~/.config/mise/miserc.local.toml, which replaces this entry
-# with tiling/Xresources150 (see mise.hidpi.toml).
-"~/.Xresources" = "~/.dotfiles/tiling/Xresources100"
+# One template, rendered per host. The dpi line branches on the `hidpi` config
+# environment (set per machine in ~/.config/mise/miserc.local.toml), so
+# tiling/Xresources.tmpl yields 150 dpi on cog5/cog-WS1/cog6 and 100 elsewhere.
+# Template mode writes a real file, not a link: edit the source, not
+# ~/.Xresources (mise dot edit ~/.Xresources opens it).
+"~/.Xresources" = { source = "~/.dotfiles/tiling/Xresources.tmpl", mode = "template" }
 
 # --- clash-verge ------------------------------------------------------------
 "~/.local/share/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "~/.dotfiles/tools/clash.yaml"

@@ -1,0 +1,21 @@
+! =============================================================================
+! X resources — rendered by mise, do not edit ~/.Xresources in place
+! =============================================================================
+! Source: ~/.dotfiles/tiling/Xresources.tmpl
+! Edit it with:  mise dot edit ~/.Xresources
+!
+! The dpi line is the only machine-dependent value. It renders 150 on hosts
+! whose mise config selects the `hidpi` config environment (that is
+! ~/.config/mise/miserc.local.toml with env = ["hidpi"], which is what
+! bootstrap/mise.hidpi.toml used to override), and 100 everywhere else.
+! Add or remove "hidpi" there to change a machine; nothing else to edit.
+! =============================================================================
+
+Xft.dpi: {% if mise_env is defined and "hidpi" in mise_env %}150{% else %}100{% endif %}
+! These might also be useful depending on your monitor and personal preference:
+Xft.autohint: 0
+Xft.lcdfilter: lcddefault
+Xft.hintstyle: hintfull
+Xft.hinting: 1
+Xft.antialias: 1
+Xft.rgba: rgb

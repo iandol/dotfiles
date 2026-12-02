@@ -122,12 +122,17 @@ System menu re-runs `launch.sh`, which kills the old instance first.
 
 ## Look
 
-* Window decorations: `obconf` (writes `rc.xml` — it rewrites the file without
-  our comments, so prefer editing the repo copy and reloading with `W-S-c`).
+* Window decorations: `obconf` (it rewrites `rc.xml` with 2-space indentation
+  and normalised action elements but keeps the comments, so `git diff -w` shows
+  the real change; still prefer editing the repo copy and reloading with
+  `W-S-c`).
 * GTK themes, fonts and icons: `lxappearance`.
 * Fonts and DPI: `~/.Xresources` (deployed by mise; 150 dpi on HiDPI hosts) is
   merged at login by `autostart`; Openbox font sizes in `rc.xml` are in
-  **points**, so they scale with it.
+  **points**, so they scale with it. Polybar is the exception — it cannot read
+  Xft.dpi, and `dpi = -1` in `polybar.ini` makes it follow the X server's
+  resolution instead, which is why one bar config looks right on both the 4K
+  and the standard-DPI machines.
 * Shadows and fading: `picom.conf`; restart with
   `pkill picom; picom -b --config ~/.config/picom/picom.conf`.
 

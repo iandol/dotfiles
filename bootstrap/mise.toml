@@ -21,7 +21,7 @@
 #   mise.ubuntu.toml    Ubuntu-only packages            (MISE_ENV=ubuntu)
 #   mise.rpi.toml       Raspberry Pi OS packages        (MISE_ENV=rpi)
 #   mise.wsl.toml       WSL-only packages               (MISE_ENV=wsl)
-#   mise.hidpi.toml     ~/.Xresources at 150 dpi        (MISE_ENV=hidpi)
+#   mise.hidpi.toml     marks a host HiDPI for templates    (MISE_ENV=hidpi)
 #   mise.elvish.toml    elvish-only host, no zsh/bash   (MISE_ENV=elvish)
 #   post.sh             steps mise cannot declare yet (git config, plugins)
 #
