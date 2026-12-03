@@ -9,12 +9,12 @@
 # ------------------------------------------------------------
 
 "aqua:zyedidia/eget" = "latest" # great simple github getter (https://zyedidia.github.io/eget/)
-"github:volllly/rotz" = "latest" # my current dotfile manager
 
 # ------------------------------------------------------------
 # Terminal utilities
 # ------------------------------------------------------------
 
+gh = "latest" # github CLI
 sd = "latest" # sed alternative 
 jq = "latest" # json processor
 yq = "latest" # yaml processor
@@ -35,7 +35,6 @@ btop = { version = "latest", os = ["linux"] } # process monitor TUI
 "conda:btop" = { version = "latest", os = ["macos"] } # process monitor TUI
 tealdeer = "latest" # simple help for commands
 "aqua:dalance/procs" = "latest" # better ps
-"aqua:ouch-org/ouch" = "latest" # universal compression tool
 systemctl-tui = { version = "latest", os = ["linux"] } # systemctl TUI
 
 # ------------------------------------------------------------
@@ -44,7 +43,6 @@ systemctl-tui = { version = "latest", os = ["linux"] } # systemctl TUI
 
 uv = "latest" # python package / project manager
 tree-sitter = "latest" # needed for neovim treesitter plugin
-"conda:hayagriva" = "latest" # typst bibliography tool
 neovim = "latest" # my main terminal text editor
 
 # ------------------------------------------------------------
@@ -52,6 +50,7 @@ neovim = "latest" # my main terminal text editor
 # ------------------------------------------------------------
 
 typst = "latest" 
+"conda:hayagriva" = "latest" # typst bibliography tool
 pandoc = "latest"
 "github:lierdakil/pandoc-crossref" = "latest"
 "gem:pandocomatic" = "latest"
@@ -80,23 +79,25 @@ trzsz-go = "latest"
 # ------------------------------------------------------------
 
 7zip = "latest"
+"aqua:ouch-org/ouch" = "latest" # universal compression tool
 
 # ------------------------------------------------------------
 # Language runtimes
 # Native mise backends, rather than Conda
 # ------------------------------------------------------------
 
-rust = "latest" # Rust compiler and cargo
 # Default to the newest Python; 3.12 remains installed and selectable as
 # `python3.12` because MATLAB's Python interface requires 3.12.
 python = ["latest", "3.12"]
+rust = "latest" # Rust compiler and cargo
 node = "lts"
 ruby = "latest"
-java = "25"
+java = "25" # MATLAB needs V25
 "pypi:pipx" = "latest" # Python CLI utility
+cargo-binstall = "latest"
 
 # ------------------------------------------------------------
-# uv tool setup
+# pypi tool setup
 # ------------------------------------------------------------
 
 "pypi:ansible" = { version = "latest", python = "3.15", expose = ["ansible-core"] }
@@ -112,35 +113,33 @@ java = "25"
 "npm:bats-support" = "latest"
 "npm:bats-assert" = "latest"
 "npm:supergateway" = { version = "latest", os = ["macos"] } # serve local mcp over the network
-gh = "latest"
-cargo-binstall = "latest"
 # "npm:scrivener-mcp = { version = "latest", os = ["macos"] } # scrivener mcp server
 
 # ------------------------------------------------------------
 # mise tasks
 # ------------------------------------------------------------
 
-[tasks.relink]
-description = "Run mise-en-place relink"
-run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status --verbose && cd $OD"
-
 [tasks.bootstrap]
 description = "Run mise-en-place full bootstrap"
-run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --update --force-dotfiles -y && cd $OD"
+run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --update --upgrade --force-dotfiles --prune-dotfiles -y && cd $OD"
+
+[tasks.dotfiles-relink]
+description = "Run mise-en-place relink"
+run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status --verbose && cd $OD"
 
 [tasks.elv-cache-clean]
 description = "Clean the elvish eval cache"
 run = "rm -rf ~/.cache/elvish/completions"
 
-[tasks.synctoubuntu]
+[tasks.sync-to-ubuntu]
 description = "Install the macOS to Ubuntu folder rsync"
 run = "bash ~/.dotfiles/tools/sync/install-macos.sh"
 
-[tasks.synctomac]
+[tasks.sync-to-mac]
 description = "Install the Ubuntu to macOS folder rsync"
 run = "bash ~/.dotfiles/tools/sync/install-ubuntu.sh"
 
-[tasks.snapclean]
+[tasks.snap-cache-clean]
 description = "Run the script to clean the snap cache and save disk space"
 run = "sudo ~/bin/snapcache.sh"
 
