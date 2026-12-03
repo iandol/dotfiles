@@ -56,7 +56,6 @@
 "~/.config/opencode/agents/scipaper.md" = "~/.dotfiles/ai/agents/scipaper.md"
 
 # --- bin: user scripts ------------------------------------------------------
-"~/bin/makeJSON.sh" = "~/.dotfiles/bin/makeJSON.sh"
 "~/bin/checkZT" = "~/.dotfiles/bin/checkZT"
 "~/bin/egetAll" = "~/.dotfiles/bin/egetAll.sh"
 "~/bin/makeTools" = "~/.dotfiles/bin/makeTools.sh"
@@ -65,7 +64,9 @@
 "~/bin/clashctl" = "~/.dotfiles/bin/clashctl.sh"
 "~/bin/inkscapeLink" = "~/.dotfiles/bin/inkscapeLink.sh"
 "~/bin/dotfilesSync" = "~/.dotfiles/bin/dotfilesSync.elv"
-
+"~/bin/fixCase" = "~/.dotfiles/bin/fixCase.rb"
+"~/bin/makeJSON" = "~/.dotfiles/bin/makeJSON.sh"
+"~/bin/tweakJSON" = "~/.dotfiles/bin/tweakJSON.sh"
 # --- carapace completions ---------------------------------------------------
 "~/.config/carapace/specs/pandocomatic.yaml" = "~/.dotfiles/completions/pandocomatic.yaml"
 "~/.config/carapace/specs/scrivomatic.yaml" = "~/.dotfiles/completions/scrivomatic.yaml"

@@ -20,7 +20,7 @@
 #   ease_in_expo, ease_out_expo, ease_in_out_expo,
 #   ease_in_circ, ease_out_circ, ease_in_out_circ
 animate = true
-animation_duration = 0.3
+animation_duration = 0.25
 animation_fps = 100.0
 animation_easing = "ease_in_out"
 
@@ -106,9 +106,9 @@ default_orientation = "horizontal"
 #   Use the display's UUID as the key (for example, from system profiler or via rift CLI).
 
 [settings.layout.gaps.outer]
-top = 3
+top = 28.0
 left = 3.0
-bottom = 3
+bottom = 3.0
 right = 3.0
 
 [settings.layout.gaps.inner]
@@ -153,7 +153,7 @@ vert_placement = "left"
 # how thick the line indicator will be (in px) -- default 0 when disabled
 thickness = 2.0
 # spacing between the stack line and window edges (in px)
-spacing = 0.0
+spacing = 2.0
 
 # experimental mission control
 [settings.ui.mission_control]
@@ -311,7 +311,7 @@ workspace_rules = [
 	{ display = "37D8832A-2D66-02CA-B9F7-8F30A301B230", workspace = "D" },
 	{ display = "left", workspace = "1" }
 ]
-prevent_wrapping = false
+prevent_wrapping = true
 
 # Modifier combinations that can be reused in key bindings
 # Define common modifier combinations sto avoid repetition.
@@ -348,7 +348,7 @@ Mod = "Alt + Shift"
 # - debug / serialize / save_and_exit
 # - show_timing
 
-"Alt + Enter" = { exec = ["/opt/homebrew/bin/kitty", "--single-instance", "-d", "~"] }
+"Alt + Enter" = { exec = ["/Applications/kitty.app/Contents/MacOS/kitty", "--single-instance", "-d", "~"] }
 
 "Mod + Z" = "toggle_space_activated"
 
@@ -396,7 +396,7 @@ Mod = "Alt + Shift"
 
 "Alt + F" = "toggle_fullscreen"
 #"Mod + F" = "toggle_fullscreen_within_gaps"
-"Mod + Ctrl + Space" = "toggle_focus_floating" # briefly bring focus to floating window
+"Mod + F" = "toggle_focus_floating" # briefly bring focus to floating window
 
 # smartly resize windows
 "Mod + Equal" = "resize_window_grow"

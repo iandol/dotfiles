@@ -9,7 +9,7 @@
 		<key>LANG</key>
 		<string>en_US.UTF-8</string>
 		<key>PATH</key>
-		<string>/Users/ian/.pixi/bin:/opt/homebrew/bin/:/Users/ian/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<string>/Users/ian/.local/share/mise/shims:/Users/ian/.local/bin:/Users/ian/bin:/opt/homebrew/bin</string>
 	</dict>
 	<key>Label</key>
 	<string>org.iandol.processPandocJSON</string>
@@ -19,7 +19,7 @@
 	<array>
 		<string>/Applications/LaunchControl.app/Contents/MacOS/fdautil</string>
 		<string>exec</string>
-		<string>/Users/ian/.dotfiles/bin/tweakJSON.sh</string>
+		<string>/Users/ian/bin/tweakJSON</string>
 		<string>/Users/ian/Library/CloudStorage/Dropbox/References/Core.json</string>
 	</array>
 	<key>StandardErrorPath</key>
