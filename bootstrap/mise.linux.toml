@@ -118,3 +118,32 @@
 "apt:python3-pip" = "latest"
 "apt:python3-venv" = "latest"
 "apt:kitty-terminfo" = "latest"
+
+# -----------------------------------------------------------------------------
+# System files (root)
+# -----------------------------------------------------------------------------
+# [bootstrap.files] manages paths outside $HOME, setting content and owner. mise
+# writes the file itself and uses sudo only when the change needs it, so this is
+# the whole install step: `mise bootstrap` copies the dotfiles source to /etc
+# whenever the two differ. It prompts for a password unless sudo is
+# passwordless; with no terminal and no passwordless sudo, apply fails rather
+# than writing half a file.
+#
+# The greeter is a package (apt:lightdm-gtk-greeter above); its conffile is
+# dpkg-managed, so overwriting it here means an apt upgrade may later ask about
+# the modified file. The source of truth stays in the dotfiles repo.
+
+# The parent is declared too: mise will not create a missing parent for a file,
+# and a headless host has no /etc/lightdm until lightdm is installed. Declaring
+# it keeps `mise bootstrap` from failing on those machines; the file is inert
+# there.
+[bootstrap.directories."/etc/lightdm"]
+owner = "root"
+group = "root"
+mode = "0755"
+
+[bootstrap.files."/etc/lightdm/lightdm-gtk-greeter.conf"]
+source = "~/.dotfiles/tiling/lightdm/lightdm-gtk-greeter.conf"
+owner = "root"
+group = "root"
+mode = "0644"
