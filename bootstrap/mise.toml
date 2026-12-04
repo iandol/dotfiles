@@ -67,6 +67,7 @@
 "~/bin/fixCase" = "~/.dotfiles/bin/fixCase.rb"
 "~/bin/makeJSON" = "~/.dotfiles/bin/makeJSON.sh"
 "~/bin/tweakJSON" = "~/.dotfiles/bin/tweakJSON.sh"
+"~/bin/wlk-live" = "~/.dotfiles/bin/wlk-live"
 # --- carapace completions ---------------------------------------------------
 "~/.config/carapace/specs/pandocomatic.yaml" = "~/.dotfiles/completions/pandocomatic.yaml"
 "~/.config/carapace/specs/scrivomatic.yaml" = "~/.dotfiles/completions/scrivomatic.yaml"
