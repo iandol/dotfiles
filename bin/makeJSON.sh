@@ -33,6 +33,6 @@ else
 fi
 [[ -s Temp.json ]] && mv Temp.json Core.json
 printf '---> Processing title case...\n'
-/Users/ian/bin/fixCase.rb Core.json
+$HOME/bin/fixCase Core.json
 printf "---> Finshed processing title case...\n"
 printf '===>>> ...Finished!\n'

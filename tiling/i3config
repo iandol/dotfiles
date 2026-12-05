@@ -101,7 +101,7 @@ for_window [class="copyq"] floating enable
 
 ###################################### KEYS
 # start a terminal
-bindsym $mod+Return exec "kitty --single-instance -d ~"
+bindsym $mod+Return exec "kitty --single-instance -d $HOME"
 
 # lock display
 bindsym Control+$mods+l exec i3lock -c 000000 -i "$HOME/.dotfiles/terminals/nord.png"

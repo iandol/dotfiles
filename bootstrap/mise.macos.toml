@@ -17,6 +17,7 @@
 "~/Library/Application Support/org.inkscape.Inkscape/config/inkscape/extensions/remove_text_length.inx" = "~/.dotfiles/bin/remove_text_length.inx"
 "~/bin/runSync.applescript" = "~/.dotfiles/bin/runSync.applescript"
 "~/bin/airdrop" = "~/.dotfiles/bin/airdrop"
+"~/bin/b2z" = "~/.dotfiles/bin/b2z"
 
 # --- LaunchAgents (plists only; launchctl is left to the user) --------------
 "~/Library/LaunchAgents/dotfilesSync.plist" = "~/.dotfiles/daemons/dotfilesSync.plist"

@@ -54,7 +54,6 @@
 "~/.config/opencode/agents/scipaper.md" = "~/.dotfiles/ai/agents/scipaper.md"
 
 # --- bin: user scripts ------------------------------------------------------
-"~/bin/makeJSON.sh" = "~/.dotfiles/bin/makeJSON.sh"
 "~/bin/checkZT" = "~/.dotfiles/bin/checkZT"
 "~/bin/egetAll" = "~/.dotfiles/bin/egetAll.sh"
 "~/bin/makeTools" = "~/.dotfiles/bin/makeTools.sh"
@@ -63,7 +62,10 @@
 "~/bin/clashctl" = "~/.dotfiles/bin/clashctl.sh"
 "~/bin/inkscapeLink" = "~/.dotfiles/bin/inkscapeLink.sh"
 "~/bin/dotfilesSync" = "~/.dotfiles/bin/dotfilesSync.elv"
-
+"~/bin/fixCase" = "~/.dotfiles/bin/fixCase.rb"
+"~/bin/makeJSON" = "~/.dotfiles/bin/makeJSON.sh"
+"~/bin/tweakJSON" = "~/.dotfiles/bin/tweakJSON.sh"
+"~/bin/wlk-live" = "~/.dotfiles/bin/wlk-live"
 # --- carapace completions ---------------------------------------------------
 "~/.config/carapace/specs/pandocomatic.yaml" = "~/.dotfiles/completions/pandocomatic.yaml"
 "~/.config/carapace/specs/scrivomatic.yaml" = "~/.dotfiles/completions/scrivomatic.yaml"
@@ -104,6 +106,7 @@
 "~/.config/kitty/kitty-keymap.py" = "~/.dotfiles/terminals/kitty/kitty-keymap.py"
 "~/.config/kitty/kitty.map" = "~/.dotfiles/terminals/kitty/kitty.map"
 "~/.config/kitty/quick-access-terminal.conf" = "~/.dotfiles/terminals/kitty/quick-access-terminal.conf"
+"~/.config/kitty/macos-launch-services-cmdline" = "~/.dotfiles/terminals/kitty/macos-launch-services-cmdline"
 "~/.config/kitty/colors.png" = "~/.dotfiles/terminals/colors.png"
 "~/.config/kitty/colors-dark.png" = "~/.dotfiles/terminals/colors-dark.png"
 "~/.config/alacritty.yml" = "~/.dotfiles/terminals/alacritty.yml"

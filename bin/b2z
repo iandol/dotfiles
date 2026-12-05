@@ -1,0 +1,806 @@
+#!/usr/bin/env python3
+"""
+bookends-zotero-sync — one-way mirror of a Bookends CSL-JSON export into Zotero.
+
+Bookends writes ~/Dropbox/References/Core.json whenever its library changes.
+Zotero has no native "watch a file and upsert" importer, so this script does it
+through Zotero's local API (http://localhost:23119/api, Zotero 10+ writes).
+
+Default is a DRY RUN: it reads both sides, matches, and reports.
+Nothing is written until you pass --apply.
+
+Usage:
+  b2z sync                  # dry run, show what would happen
+  b2z sync --update         # dry run, also report metadata differences
+  b2z sync --apply          # create missing items (metadata left alone)
+  b2z sync --apply --update # create missing + overwrite changed fields
+  b2z sync --apply --limit 10          # smoke test
+  b2z sync --collection Core           # target collection (default: Core)
+
+State (item map, API key, hashes): ~/Library/Application Support/bookends-zotero-sync/
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import stat
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+API = "http://127.0.0.1:23119/api"
+USER = "0"
+STATE_DIR = Path.home() / "Library/Application Support/bookends-zotero-sync"
+STATE_FILE = STATE_DIR / "state.json"
+LOG_FILE = STATE_DIR / "writes.jsonl"
+DEFAULT_JSON = Path.home() / "Dropbox/References/Core.json"
+APP_NAME = "bookends-zotero-sync"
+
+# ---------------------------------------------------------------- http
+
+class ApiError(RuntimeError):
+    def __init__(self, status, body, method="", path=""):
+        super().__init__(f"{method} {path} -> HTTP {status}: {body[:400]}")
+        self.status = status
+        self.body = body
+
+
+_server_id = None
+
+
+def request(method: str, path: str, body=None, key=None, headers=None, timeout=120):
+    url = API + path
+    data = None
+    if body is not None:
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method=method)
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Zotero-API-Version", "3")
+    if key:
+        req.add_header("Zotero-API-Key", key)
+    if _server_id:
+        req.add_header("Zotero-Server-ID", _server_id)
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+            if not raw:
+                return resp.headers, None
+            if "json" in (resp.headers.get("Content-Type") or ""):
+                return resp.headers, json.loads(raw)
+            return resp.headers, raw.decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        raise ApiError(e.code, e.read().decode("utf-8", "replace"), method, path) from None
+    except urllib.error.URLError as e:
+        raise SystemExit(
+            f"Cannot reach Zotero at {API} ({e.reason}).\n"
+            "Start Zotero, and enable Settings → Advanced → "
+            "'Allow other applications on this computer to communicate with Zotero'."
+        ) from None
+
+
+def server_id() -> str:
+    global _server_id
+    if _server_id:
+        return _server_id
+    headers, _ = request("GET", "/")
+    _server_id = headers.get("Zotero-Server-ID", "")
+    if not _server_id:
+        raise SystemExit("Zotero did not return a Zotero-Server-ID header; is this Zotero 10+?")
+    return _server_id
+
+
+def get_all(path: str, page=100):
+    out, start = [], 0
+    while True:
+        sep = "&" if "?" in path else "?"
+        _, chunk = request("GET", f"{path}{sep}limit={page}&start={start}")
+        if not chunk:
+            break
+        out.extend(chunk)
+        if len(chunk) < page:
+            break
+        start += page
+    return out
+
+
+# ---------------------------------------------------------------- state
+
+def load_state() -> dict:
+    if STATE_FILE.exists():
+        st = json.loads(STATE_FILE.read_text())
+    else:
+        st = {}
+    st.setdefault("map", {})
+    st.setdefault("hashes", {})
+    st.setdefault("api_key", None)
+    st.setdefault("server_id", None)
+    return st
+
+
+def save_state(st: dict):
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = STATE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st, indent=1, ensure_ascii=False))
+    tmp.replace(STATE_FILE)
+
+
+def log_write(entry: dict):
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    entry["ts"] = dt.datetime.now().isoformat(timespec="seconds")
+    with LOG_FILE.open("a") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+# ---------------------------------------------------------------- csl -> zotero
+
+TYPE_MAP = {
+    "article-journal": "journalArticle",
+    "article-magazine": "magazineArticle",
+    "article-newspaper": "newspaperArticle",
+    "book": "book",
+    "chapter": "bookSection",
+    "paper-conference": "conferencePaper",
+    "webpage": "webpage",
+    "post-weblog": "blogPost",
+    "post": "forumPost",
+    "thesis": "thesis",
+    "manuscript": "manuscript",
+    "patent": "patent",
+    "report": "report",
+    "graphic": "artwork",
+    "motion_picture": "film",
+    "review": "journalArticle",
+    "letter": "letter",
+    "dataset": "dataset",
+    "entry-encyclopedia": "encyclopediaArticle",
+    "entry-dictionary": "dictionaryEntry",
+    "speech": "presentation",
+    "map": "map",
+    "song": "audioRecording",
+    "broadcast": "tvBroadcast",
+    "interview": "interview",
+    "personal_communication": "letter",
+    "document": "document",
+}
+
+CONTAINER_FIELD = {
+    "journalArticle": "publicationTitle",
+    "magazineArticle": "publicationTitle",
+    "newspaperArticle": "publicationTitle",
+    "bookSection": "bookTitle",
+    "conferencePaper": "proceedingsTitle",
+    "webpage": "websiteTitle",
+    "blogPost": "blogTitle",
+    "encyclopediaArticle": "encyclopediaTitle",
+    "dictionaryEntry": "dictionaryTitle",
+    "forumPost": "forumTitle",
+}
+
+MONTHS = {m.lower(): i for i, m in enumerate(
+    ["January", "February", "March", "April", "May", "June", "July",
+     "August", "September", "October", "November", "December"], 1)}
+MONTHS.update({k[:3]: v for k, v in list(MONTHS.items())})
+MONTHS.update({"sept": 9})
+
+_EXTRA_KEYS = ("PMID:", "PMCID:", "Citation Key:")
+
+
+def csl_date(issued) -> str:
+    if not issued or not isinstance(issued, dict):
+        return ""
+    parts = issued.get("date-parts")
+    if parts and parts[0] and parts[0][0]:
+        p = [str(x) for x in parts[0] if x not in (None, "")]
+        if len(p) >= 3:
+            return f"{p[0]}-{int(p[1]):02d}-{int(p[2]):02d}"
+        if len(p) == 2:
+            return f"{p[0]}-{int(p[1]):02d}"
+        return p[0]
+    raw = (issued.get("raw") or "").strip()
+    if not raw:
+        return ""
+    m = re.match(r"^(\d{4})(?:[-/.](\d{1,2}))?(?:[-/.](\d{1,2}))?$", raw)
+    if m:
+        y, mo, d = m.groups()
+        if mo and d:
+            return f"{y}-{int(mo):02d}-{int(d):02d}"
+        if mo:
+            return f"{y}-{int(mo):02d}"
+        return y
+    m = re.match(r"^(\d{4})\s+([A-Za-z]{3,})\.?(?:\s+(\d{1,2}))?", raw)
+    if m:
+        y, mon, d = m.groups()
+        mo = MONTHS.get(mon.lower())
+        if mo and d:
+            return f"{y}-{mo:02d}-{int(d):02d}"
+        if mo:
+            return f"{y}-{mo:02d}"
+        return y
+    m = re.match(r"^(\d{4})", raw)
+    return raw if not m else raw  # Zotero parses free text; keep it
+
+
+def norm_doi(s: str) -> str:
+    if not s:
+        return ""
+    s = s.strip().lower()
+    s = re.sub(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", "", s)
+    return s.rstrip(" .;,/)")
+
+
+def norm_title(s: str) -> str:
+    if not s:
+        return ""
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    s = s.lower().replace("&", " and ")
+    s = re.sub(r"[^a-z0-9]+", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def year_of(date_str: str) -> str:
+    m = re.search(r"(1[5-9]\d\d|20\d\d)", date_str or "")
+    return m.group(1) if m else ""
+
+
+def creators(csl, ztype, template_creator_types):
+    out = []
+    roles = [("author", "author"), ("editor", "editor"), ("translator", "translator")]
+    if ztype == "patent":
+        roles = [("author", "inventor"), ("editor", "contributor")]
+    for csl_role, z_role in roles:
+        if z_role not in template_creator_types:
+            continue
+        for a in csl.get(csl_role) or []:
+            if not isinstance(a, dict):
+                continue
+            if a.get("literal"):
+                out.append({"creatorType": z_role, "name": a["literal"].strip()})
+                continue
+            last = (a.get("family") or "").strip()
+            first = (a.get("given") or "").strip()
+            suffix = (a.get("suffix") or "").strip()
+            if suffix:
+                last = f"{last}, {suffix}" if last else suffix
+            if not last and not first:
+                continue
+            if not first:
+                out.append({"creatorType": z_role, "name": last})
+            else:
+                out.append({"creatorType": z_role, "lastName": last, "firstName": first})
+    return out
+
+
+def build_extra(csl, existing_extra=""):
+    """Our three managed lines, merged over whatever else is in Extra."""
+    keep = [ln for ln in (existing_extra or "").splitlines()
+            if not ln.strip().startswith(_EXTRA_KEYS)]
+    if csl.get("PMID"):
+        keep.append(f"PMID: {csl['PMID']}")
+    if csl.get("PMCID"):
+        keep.append(f"PMCID: {csl['PMCID']}")
+    if csl.get("id"):
+        keep.append(f"Citation Key: {csl['id']}")
+    return "\n".join(keep).strip()
+
+
+def csl_to_item(csl: dict, template: dict, collection_key: str | None):
+    """Merge one CSL-JSON record into a Zotero item template."""
+    ztype = TYPE_MAP.get(csl.get("type", ""), "document")
+    item = json.loads(json.dumps(template))  # deep copy
+    allowed = set(item.keys())
+
+    def put(field, value):
+        if value not in (None, "", []) and field in allowed:
+            item[field] = value
+
+    put("title", (csl.get("title") or "").strip())
+    put("abstractNote", (csl.get("abstract") or "").strip())
+    put("date", csl_date(csl.get("issued")))
+    put("DOI", csl.get("DOI", ""))
+    put("ISBN", csl.get("ISBN", ""))
+    put("ISSN", csl.get("ISSN", ""))
+    put("url", csl.get("URL", ""))
+    put("pages", csl.get("page", ""))
+    put("volume", csl.get("volume", ""))
+    put("issue", csl.get("issue", ""))
+    put("edition", csl.get("edition", ""))
+    put("language", csl.get("language", ""))
+    put("shortTitle", csl.get("title-short", ""))
+    put("journalAbbreviation", csl.get("journalAbbreviation", ""))
+    put("callNumber", csl.get("call-number", ""))
+    put("numPages", csl.get("number-of-pages", ""))
+    put("numberOfVolumes", csl.get("number-of-volumes", ""))
+
+    container = csl.get("container-title", "")
+    put(CONTAINER_FIELD.get(ztype, "publicationTitle"), container)
+
+    put("place", csl.get("publisher-place", ""))
+    put("publisher", csl.get("publisher", ""))
+    put("series", csl.get("collection-title", ""))
+
+    if ztype == "conferencePaper":
+        put("conferenceName", csl.get("event", ""))
+        put("proceedingsTitle", container)
+    if ztype == "thesis":
+        put("university", container)
+        put("thesisType", csl.get("genre", ""))
+    if ztype == "report":
+        put("institution", csl.get("publisher", ""))
+        put("reportType", csl.get("genre", ""))
+        put("reportNumber", csl.get("number", ""))
+    if ztype == "patent":
+        put("patentNumber", csl.get("number", ""))
+    if ztype == "film":
+        put("distributor", csl.get("publisher", ""))
+        put("genre", csl.get("genre", ""))
+    if ztype in ("artwork", "manuscript"):
+        put("artworkMedium", csl.get("medium", ""))
+
+    ctypes = {c.get("creatorType") for c in template.get("creators", [])}
+    if not ctypes:
+        ctypes = {"author", "editor", "translator"}
+    item["creators"] = creators(csl, ztype, ctypes)
+
+    item["itemType"] = ztype
+    item["extra"] = build_extra(csl)
+    if collection_key:
+        item["collections"] = [collection_key]
+    item["tags"] = [{"tag": "bookends-sync"}]
+    return item
+
+
+# Fields we manage; used for diffing.
+MANAGED = {"title", "abstractNote", "date", "DOI", "ISBN", "ISSN", "url", "pages",
+           "volume", "issue", "edition", "language", "shortTitle",
+           "journalAbbreviation", "callNumber", "numPages", "numberOfVolumes",
+           "publicationTitle", "bookTitle", "proceedingsTitle", "websiteTitle",
+           "blogTitle", "encyclopediaTitle", "dictionaryTitle", "forumTitle",
+           "place", "publisher", "series", "conferenceName", "university",
+           "thesisType", "institution", "reportType", "reportNumber",
+           "patentNumber", "distributor", "genre", "artworkMedium", "creators"}
+
+
+def diff_fields(old: dict, new: dict):
+    changes = {}
+    for f in MANAGED:
+        if f not in new:
+            continue
+        a, b = old.get(f), new.get(f)
+        if f == "creators":
+            a = [{k: v for k, v in c.items() if k != "creatorType"} | {"creatorType": c.get("creatorType")}
+                 for c in (a or [])]
+            b = [{k: v for k, v in c.items()} for c in (b or [])]
+        if a != b:
+            changes[f] = (a, b)
+    return changes
+
+
+def item_hash(csl: dict) -> str:
+    blob = json.dumps(csl, sort_keys=True, ensure_ascii=False).encode()
+    return hashlib.sha1(blob).hexdigest()
+
+
+# ---------------------------------------------------------------- zotero side
+
+def find_collection(name: str):
+    cols = get_all("/users/%s/collections" % USER)
+    for c in cols:
+        if c["data"]["name"] == name:
+            return c["data"]["key"]
+    return None
+
+
+def template_for(zitems, ztype: str):
+    """Build a blank editable item from a real item of that type in the library.
+
+    The local API does not implement /items/new, and a real sample guarantees
+    the field set and creator types match this Zotero schema exactly.
+    """
+    for it in zitems:
+        d = it.get("data", {})
+        if d.get("itemType") != ztype:
+            continue
+        tpl = {}
+        for k, v in d.items():
+            if k in ("key", "version", "dateAdded", "dateModified", "collections",
+                     "tags", "relations", "notes", "deleted"):
+                continue
+            if k == "creators":
+                seen = []
+                for c in v:
+                    ct = c.get("creatorType")
+                    if ct and ct not in seen:
+                        seen.append(ct)
+                tpl["creators"] = [{"creatorType": ct} for ct in seen] or [{"creatorType": "author"}]
+            elif isinstance(v, str):
+                tpl[k] = ""
+            else:
+                tpl[k] = v
+        return tpl
+    # No sample of this type in the library: minimal editable item. Fields
+    # outside this set are dropped for that type, but the item is valid.
+    return {"itemType": ztype, "title": "", "date": "", "extra": "",
+            "creators": [{"creatorType": "author"}], "tags": [], "collections": []}
+
+
+def build_index(items):
+    by_doi, by_title_year, by_title, by_ck = {}, {}, {}, {}
+    for it in items:
+        d = it.get("data", it)
+        key = d.get("key")
+        if not key or d.get("itemType") in ("note", "attachment", "annotation"):
+            continue
+        doi = norm_doi(d.get("DOI", ""))
+        if doi and doi not in by_doi:
+            by_doi[doi] = key
+        t = norm_title(d.get("title", ""))
+        y = year_of(d.get("date", ""))
+        if t:
+            by_title.setdefault(t, []).append(key)
+            if y:
+                by_title_year.setdefault((t, y), []).append(key)
+        for line in (d.get("extra") or "").splitlines():
+            m = re.match(r"\s*Citation Key:\s*(\S+)", line, re.I)
+            if m:
+                by_ck.setdefault(m.group(1), key)
+    return by_doi, by_title_year, by_title, by_ck
+
+
+def authorize(st, allow_single_use=False):
+    sid = server_id()
+    _, resp = request(
+        "POST", "/local/authorize",
+        body={"appName": APP_NAME},
+        headers={"Zotero-Server-ID": sid},
+        timeout=300,
+    )
+    key = resp.get("key")
+    remember = resp.get("remember")
+    if not remember and not allow_single_use:
+        die(
+            "You chose 'Allow'. That key is single-use, so every batch would pop a\n"
+            "dialog again. Re-run and choose 'Always Allow' (Zotero stores the key\n"
+            "with your profile; revoke later in Settings → Advanced)."
+        )
+    st["api_key"] = key if remember else None
+    st["server_id"] = sid
+    save_state(st)
+    print(f"Authorized. remember={remember}")
+    return key
+
+
+def write_key(st, force_new=False):
+    sid = server_id()
+    if st.get("server_id") and st["server_id"] != sid:
+        print("Zotero server ID changed — discarding cached key and item map.")
+        st["api_key"] = None
+        st["map"] = {}
+        st["server_id"] = sid
+    if st.get("api_key") and not force_new:
+        return st["api_key"]
+    return authorize(st)
+
+
+def create_items(st, items, collection_key):
+    """POST in chunks of 50. Returns list of created keys (or None)."""
+    created = []
+    for i in range(0, len(items), 50):
+        chunk = items[i:i + 50]
+        for attempt in range(2):
+            key = write_key(st, force_new=(attempt > 0))
+            try:
+                _, resp = request("POST", f"/users/{USER}/items", body=chunk, key=key)
+                break
+            except ApiError as e:
+                if e.status == 401 and attempt == 0:
+                    continue
+                raise
+        for idx_s, newkey in resp.get("success", {}).items():
+            created.append((chunk[int(idx_s)].get("extra", ""), newkey))
+        failed = resp.get("failed", {})
+        if failed:
+            print(f"  ! {len(failed)} failed: {list(failed.items())[:2]}")
+        print(f"  created {i + len(chunk)}/{len(items)}", flush=True)
+    return created
+
+
+def update_item(st, key, merged):
+    version = merged.get("version")
+    headers = {"If-Unmodified-Since-Version": str(version)} if version is not None else {}
+    for attempt in range(2):
+        wk = write_key(st, force_new=(attempt > 0))
+        try:
+            request("PUT", f"/users/{USER}/items/{key}", body=merged, key=wk, headers=headers)
+            return
+        except ApiError as e:
+            if e.status == 401 and attempt == 0:
+                continue
+            if e.status == 412:
+                raise RuntimeError(f"{key}: version conflict — re-run") from None
+            raise
+
+
+# ---------------------------------------------------------------- main
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def install_link():
+    """Symlink this script into ~/bin — macOS only."""
+    if sys.platform != "darwin":
+        die("b2z install: macOS only (Bookends and this layout are macOS-specific).")
+    src = Path(__file__).resolve()
+    src.chmod(src.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    bindir = Path.home() / "bin"
+    bindir.mkdir(parents=True, exist_ok=True)
+    link = bindir / "b2z"
+    if link.is_symlink():
+        if Path(os.readlink(link)).resolve() == src:
+            print(f"already installed: {link} -> {src}")
+            return
+        link.unlink()
+    elif link.exists():
+        die(f"{link} exists and is not a symlink; move it aside first.")
+    link.symlink_to(src)
+    print(f"installed: {link} -> {src}")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="b2z")
+    ap.add_argument("cmd", nargs="?", default="sync",
+                    choices=["sync", "status", "authorize", "install"])
+    ap.add_argument("--file", default=str(DEFAULT_JSON))
+    ap.add_argument("--collection", default="Core")
+    ap.add_argument("--apply", action="store_true", help="write to Zotero (default: dry run)")
+    ap.add_argument("--update", action="store_true", help="overwrite changed metadata on matched items")
+    ap.add_argument("--sync-keys", action="store_true",
+                    help="fix pinned 'Citation Key:' values on matched items renamed in Bookends")
+    ap.add_argument("--dedupe-keys", action="store_true",
+                    help="fix pinned Citation Keys that are duplicated in Zotero")
+    ap.add_argument("--keys-file", help="JSON {old_citekey: new_citekey}; restrict --sync-keys to these")
+    ap.add_argument("--limit", type=int, default=0, help="max items to create (smoke test)")
+    ap.add_argument("--verbose", "-v", action="store_true")
+    args = ap.parse_args()
+
+    st = load_state()
+    if args.cmd == "install":
+        install_link()
+        return
+    if args.cmd == "authorize":
+        authorize(st)
+        return
+    if args.cmd == "status":
+        print(f"state: {STATE_FILE}")
+        print(f"mapped: {len(st['map'])} citekeys")
+        print(f"api key cached: {'yes' if st.get('api_key') else 'no'}")
+        return
+
+    src = Path(os.path.expanduser(args.file))
+    if not src.exists():
+        die(f"No such file: {src}")
+    csl_items = json.loads(src.read_text())
+    mtime = dt.datetime.fromtimestamp(src.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+    print(f"Bookends: {len(csl_items)} records from {src} (modified {mtime})")
+
+    sid = server_id()
+    if st.get("server_id") and st["server_id"] != sid:
+        print("Zotero server ID changed — discarding cached map.")
+        st["map"], st["hashes"], st["api_key"] = {}, {}, None
+    st["server_id"] = sid
+
+    print("Reading Zotero index…")
+    zitems = get_all(f"/users/{USER}/items/top")
+    print(f"Zotero: {len(zitems)} top-level items")
+    by_doi, by_ty, by_title, by_ck = build_index(zitems)
+    by_key = {it["data"]["key"]: it["data"] for it in zitems}
+
+    collection_key = find_collection(args.collection)
+    if args.collection:
+        print(f"Collection '{args.collection}': {collection_key or 'MISSING'}")
+
+    # dedupe CSL ids
+    seen, records = {}, []
+    dupes = 0
+    for rec in csl_items:
+        cid = rec.get("id") or ""
+        if cid and cid in seen:
+            dupes += 1
+            continue
+        seen[cid] = True
+        records.append(rec)
+    if dupes:
+        print(f"Note: {dupes} duplicate citekeys in Bookends export skipped")
+
+    matches, unmatched = [], []
+    methods = {"map": 0, "extra": 0, "doi": 0, "title-year": 0, "title": 0}
+    for rec in records:
+        cid = rec.get("id") or ""
+        key, how = st["map"].get(cid), None
+        if key and key in by_key:
+            how = "map"
+        elif cid and cid in by_ck:
+            key, how = by_ck[cid], "extra"
+        else:
+            doi = norm_doi(rec.get("DOI", ""))
+            if doi and doi in by_doi:
+                key, how = by_doi[doi], "doi"
+            else:
+                t, y = norm_title(rec.get("title", "")), year_of(csl_date(rec.get("issued")))
+                cand = by_ty.get((t, y)) or []
+                if len(cand) == 1:
+                    key, how = cand[0], "title-year"
+                elif not y and len(by_title.get(t, [])) == 1:
+                    key, how = by_title[t][0], "title"
+        if key:
+            matches.append((rec, key, how))
+            methods[how] += 1
+        else:
+            unmatched.append(rec)
+
+    # templates for the types we need to create
+    need_types = {TYPE_MAP.get(r.get("type", ""), "document") for r in unmatched}
+    cache = {t: template_for(zitems, t) for t in need_types}
+    for r in unmatched:
+        t = TYPE_MAP.get(r.get("type", ""), "document")
+        if cache.get(t) is None:
+            die(f"No Zotero item of type '{t}' in the library to use as a template "
+                f"(CSL type {r.get('type')}). Add one manually, then re-run.")
+
+    changes = []
+    if args.update:
+        for rec, key, how in matches:
+            old = by_key[key]
+            t = TYPE_MAP.get(rec.get("type", ""), "document")
+            if t not in cache:
+                cache[t] = template_for(zitems, t)
+            if cache.get(t) is None:
+                continue
+            new = csl_to_item(rec, cache[t], None)
+            old_view = dict(old)
+            old_view["creators"] = old.get("creators", [])
+            d = diff_fields(old_view, new)
+            if d:
+                changes.append((rec, key, d))
+
+    key_changes = []
+    if args.sync_keys or args.dedupe_keys:
+        allowed_pairs = None
+        if args.keys_file:
+            raw = json.loads(Path(os.path.expanduser(args.keys_file)).read_text())
+            allowed_pairs = set(raw.items()) if isinstance(raw, dict) else {tuple(x) for x in raw}
+        pinned = {}
+        for it in zitems:
+            for line in (it["data"].get("extra") or "").splitlines():
+                m = re.match(r"\s*Citation Key:\s*(\S+)", line, re.I)
+                if m:
+                    pinned[m.group(1)] = pinned.get(m.group(1), 0) + 1
+        for rec, key, how in matches:
+            old = by_key[key]
+            m = re.search(r"^\s*Citation Key:\s*(\S+)", old.get("extra") or "", re.I | re.M)
+            if not m or m.group(1) == rec.get("id"):
+                continue
+            if allowed_pairs is not None and (m.group(1), rec.get("id")) not in allowed_pairs:
+                continue
+            if args.dedupe_keys and not args.sync_keys:
+                if pinned.get(m.group(1), 0) < 2:
+                    continue
+                if pinned.get(rec.get("id"), 0) > 0:
+                    continue
+            key_changes.append((rec, key, m.group(1)))
+
+    print()
+    print(f"matched   {len(matches):>6}  " + "  ".join(f"{k}={v}" for k, v in methods.items() if v))
+    print(f"missing   {len(unmatched):>6}  (would be created)")
+    if args.update:
+        print(f"changed   {len(changes):>6}  (metadata differs)")
+    if args.sync_keys or args.dedupe_keys:
+        print(f"keys      {len(key_changes):>6}  (pinned Citation Key differs)")
+    print(f"zotero-only items are never touched")
+
+    if args.verbose or not args.apply:
+        print("\nSample missing:")
+        for r in unmatched[:8]:
+            print(f"  + {r.get('id','?'):24} {r.get('type','?'):16} {(r.get('title') or '')[:70]}")
+        if args.update:
+            print("\nSample changes:")
+            for rec, key, d in changes[:5]:
+                fields = ", ".join(f for f in d if f != "creators")
+                print(f"  ~ {rec.get('id','?'):24} {key} [{fields}]")
+                for f, (a, b) in list(d.items())[:2]:
+                    if f != "creators":
+                        print(f"      {f}: {str(a)[:60]!r} -> {str(b)[:60]!r}")
+
+    report = {
+        "generated": dt.datetime.now().isoformat(timespec="seconds"),
+        "source": str(src),
+        "matched": len(matches),
+        "methods": methods,
+        "missing": len(unmatched),
+        "changed": len(changes),
+        "missing_ids": [r.get("id") for r in unmatched],
+    }
+    out = STATE_DIR / "last-report.json"
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=1))
+    print(f"\nreport: {out}")
+
+    if not args.apply:
+        print("dry run — pass --apply to write")
+        return
+
+    # ---- create
+    to_create = unmatched[: args.limit] if args.limit else unmatched
+    if to_create:
+        print(f"\nCreating {len(to_create)} items…")
+        built = []
+        for r in to_create:
+            t = TYPE_MAP.get(r.get("type", ""), "document")
+            built.append(csl_to_item(r, cache[t], collection_key))
+        created = create_items(st, built, collection_key)
+        for extra, newkey in created:
+            m = re.search(r"Citation Key:\s*(\S+)", extra or "")
+            if m:
+                st["map"][m.group(1)] = newkey
+                log_write({"op": "create", "citekey": m.group(1), "key": newkey})
+        save_state(st)
+        print(f"Created {len(created)} items.")
+
+    # ---- update pinned citekeys
+    if (args.sync_keys or args.dedupe_keys) and key_changes:
+        print(f"Updating {len(key_changes)} Citation Key values…")
+        for rec, key, oldkey in key_changes:
+            old = by_key[key]
+            merged = json.loads(json.dumps(old))
+            merged["extra"] = build_extra(rec, old.get("extra", ""))
+            try:
+                update_item(st, key, merged)
+                log_write({"op": "citekey", "citekey": rec.get("id"), "old": oldkey, "key": key})
+                print(f"  {oldkey} -> {rec.get('id')}  ({key})")
+            except Exception as e:
+                print(f"  ! {rec.get('id')} ({key}): {e}")
+        save_state(st)
+
+    # ---- update
+    if args.update and changes:
+        print(f"Updating {len(changes)} items…")
+        done = 0
+        for rec, key, d in changes:
+            old = by_key[key]
+            t = TYPE_MAP.get(rec.get("type", ""), "document")
+            new = csl_to_item(rec, cache[t], None)
+            merged = json.loads(json.dumps(old))
+            for f in MANAGED:
+                if f in new:
+                    merged[f] = new[f]
+            merged["extra"] = build_extra(rec, old.get("extra", ""))
+            merged.setdefault("version", old.get("version"))
+            try:
+                update_item(st, key, merged)
+                log_write({"op": "update", "citekey": rec.get("id"), "key": key,
+                           "fields": sorted(d)})
+                done += 1
+            except Exception as e:
+                print(f"  ! {rec.get('id')} ({key}): {e}")
+            if done % 100 == 0:
+                print(f"  updated {done}/{len(changes)}", flush=True)
+        save_state(st)
+        print(f"Updated {done}/{len(changes)} items.")
+
+    print("done.")
+
+
+if __name__ == "__main__":
+    main()

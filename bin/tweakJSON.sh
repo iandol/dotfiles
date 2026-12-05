@@ -41,7 +41,7 @@ fi
 
 # my script to protect the case for defined words
 printf '---> Processing title case...\n'
-$HOME/bin/fixCase.rb $outfile
+$HOME/bin/fixCase $outfile
 printf "---> Finshed processing title case...\n"
 
 # link the optimised JSON to my pandoc data dir

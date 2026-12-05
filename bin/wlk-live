@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# wlk-live — run WhisperLiveKit in a new kitty window and open the web UI.
+#
+# Defaults: FunASR zh→en with the MLX translation backend. Override with env:
+#   WLK_DIR  WLK_PORT  WLK_BACKEND  WLK_BACKEND_POLICY  WLK_LANGUAGE
+#   WLK_TARGET_LANGUAGE  WLK_TRANSLATION_BACKEND  WLK_PAUSE_SECONDS
+#   WLK_DIARIZATION (1/0, default 1)  WLK_MAX_SPEAKERS (optional)
+#
+# Usage: wlk-live
+#   If a healthy WhisperLiveKit is already listening on the port, just open it.
+
+set -u
+
+WLK_DIR=${WLK_DIR:-$HOME/Applications/WhisperLiveKit}
+WLK_PORT=${WLK_PORT:-8000}
+WLK_BACKEND=${WLK_BACKEND:-funasr}
+WLK_BACKEND_POLICY=${WLK_BACKEND_POLICY:-localagreement}
+WLK_LANGUAGE=${WLK_LANGUAGE:-zh}
+WLK_TARGET_LANGUAGE=${WLK_TARGET_LANGUAGE:-en}
+WLK_TRANSLATION_BACKEND=${WLK_TRANSLATION_BACKEND:-mlx-llm-mt}
+WLK_PAUSE_SECONDS=${WLK_PAUSE_SECONDS:-1.2}
+WLK_DIARIZATION=${WLK_DIARIZATION:-1}
+WLK_MAX_SPEAKERS=${WLK_MAX_SPEAKERS:-}
+URL="http://127.0.0.1:${WLK_PORT}"
+
+case $0 in
+	*/*) SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0") ;;
+	*) SELF=$(command -v -- "$0" 2>/dev/null || printf '%s' "$0") ;;
+esac
+
+find_kitty() {
+	if command -v kitty >/dev/null 2>&1; then
+		command -v kitty
+		return 0
+	fi
+	for candidate in /Applications/kitty.app/Contents/MacOS/kitty \
+		"$HOME/Applications/kitty.app/Contents/MacOS/kitty"; do
+		if [ -x "$candidate" ]; then
+			printf '%s\n' "$candidate"
+			return 0
+		fi
+	done
+	return 1
+}
+
+open_url() {
+	if [ "$(uname -s)" = Darwin ]; then
+		open "$1"
+	elif command -v xdg-open >/dev/null 2>&1; then
+		xdg-open "$1" >/dev/null 2>&1 &
+	else
+		printf 'Open %s in your browser.\n' "$1" >&2
+	fi
+}
+
+# Internal mode: the foreground process inside the kitty window.
+if [ "${1:-}" = --serve ]; then
+	cd "$WLK_DIR" || {
+		printf 'Missing WLK_DIR: %s\n' "$WLK_DIR" >&2
+		exit 1
+	}
+	# Name every needed extra: a partial `uv run --extra` prunes the others.
+	extras=(--extra funasr --extra translation --extra mlx-llm-mt --extra diarization-sortformer)
+	wlk_args=(wlk --backend "$WLK_BACKEND"
+		--backend-policy "$WLK_BACKEND_POLICY"
+		--language "$WLK_LANGUAGE"
+		--target-language "$WLK_TARGET_LANGUAGE"
+		--translation-backend "$WLK_TRANSLATION_BACKEND"
+		--pause-segmentation-seconds "$WLK_PAUSE_SECONDS"
+		--port "$WLK_PORT")
+	if [ "$WLK_DIARIZATION" != 0 ]; then
+		wlk_args+=(--diarization)
+	fi
+	if [ -n "$WLK_MAX_SPEAKERS" ]; then
+		wlk_args+=(--sortformer-max-speakers "$WLK_MAX_SPEAKERS")
+	fi
+	uv run "${extras[@]}" "${wlk_args[@]}"
+	rc=$?
+	printf '\nWhisperLiveKit stopped (exit %d).\n' "$rc"
+	exec "${SHELL:-/bin/zsh}" -i
+fi
+
+if curl -fsS --max-time 2 "$URL/health" 2>/dev/null | grep -q '"ready":true'; then
+	printf 'WhisperLiveKit is already running on %s\n' "$URL"
+	open_url "$URL/"
+	exit 0
+fi
+
+if command -v lsof >/dev/null 2>&1 &&
+	lsof -nP -iTCP:"$WLK_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+	printf 'Port %s is already in use by another process.\n' "$WLK_PORT" >&2
+	exit 1
+fi
+
+kitty_bin=$(find_kitty) || {
+	printf 'kitty not found (install it or add the binary to PATH).\n' >&2
+	exit 1
+}
+
+"$kitty_bin" --detach --title "WhisperLiveKit" --directory "$WLK_DIR" \
+	/usr/bin/env \
+	"WLK_DIR=$WLK_DIR" \
+	"WLK_PORT=$WLK_PORT" \
+	"WLK_BACKEND=$WLK_BACKEND" \
+	"WLK_BACKEND_POLICY=$WLK_BACKEND_POLICY" \
+	"WLK_LANGUAGE=$WLK_LANGUAGE" \
+	"WLK_TARGET_LANGUAGE=$WLK_TARGET_LANGUAGE" \
+	"WLK_TRANSLATION_BACKEND=$WLK_TRANSLATION_BACKEND" \
+	"WLK_PAUSE_SECONDS=$WLK_PAUSE_SECONDS" \
+	"WLK_DIARIZATION=$WLK_DIARIZATION" \
+	"WLK_MAX_SPEAKERS=$WLK_MAX_SPEAKERS" \
+	"$SELF" --serve
+
+printf 'Waiting for WhisperLiveKit on %s ...\n' "$URL"
+for _ in $(seq 1 360); do
+	if curl -fsS --max-time 2 "$URL/health" 2>/dev/null | grep -q '"ready":true'; then
+		open_url "$URL/"
+		exit 0
+	fi
+	sleep 1
+done
+
+printf 'Timed out waiting for %s (see the WhisperLiveKit kitty window).\n' "$URL" >&2
+exit 1
