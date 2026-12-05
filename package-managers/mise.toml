@@ -127,6 +127,43 @@ run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --u
 description = "Run mise-en-place relink"
 run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status --verbose && cd $OD"
 
+# MATLAB agentic toolkit (MCP server + 22 skills). Opt-in per host: the feature
+# config lives in the dotfiles, and only hosts that run matlab-link read it.
+[tasks.matlab-link]
+description = "Link the MATLAB agentic toolkit mise config into conf.d (this host only)"
+run = '''
+set -eu
+src="$HOME/.dotfiles/package-managers/mise.matlab-agentic.toml"
+dst="$HOME/.config/mise/conf.d/matlab-agentic.toml"
+mkdir -p "$(dirname "$dst")"
+if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+  echo "already linked: $dst -> $src"
+elif [ -e "$dst" ] || [ -L "$dst" ]; then
+  echo "refusing to replace $dst: it exists and is not a link to $src" >&2
+  exit 1
+else
+  ln -s "$src" "$dst"
+  echo "linked: $dst -> $src"
+fi
+mise trust "$dst" >/dev/null 2>&1 || true
+mise config ls | grep -q 'conf.d/matlab-agentic.toml' || {
+  echo "mise does not read $dst (check 'mise config ls')" >&2
+  exit 1
+}
+echo "mise reads it; next: mise run matlab-install"
+'''
+
+[tasks.matlab-install]
+description = "Install the MATLAB MCP server and link its skills (links the config first)"
+depends = ["matlab-link"]
+run = '''
+set -eu
+mise install
+mise skills sync --global
+printf 'skills declared: %s\n' "$(mise skills ls | wc -l)"
+mise which matlab-mcp-server
+'''
+
 [tasks.elv-cache-clean]
 description = "Clean the elvish eval cache"
 run = "rm -rf ~/.cache/elvish/completions"

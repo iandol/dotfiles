@@ -1,7 +1,8 @@
 # MATLAB Agentic Toolkit, installed with mise instead of the GUI installer.
 # Source of truth: ~/.dotfiles/package-managers/mise.matlab-agentic.toml
 # Linked into mise's conf.d only on machines that need it:
-#   ln -s ~/.dotfiles/package-managers/mise.matlab-agentic.toml ~/.config/mise/conf.d/matlab-agentic.toml
+#   mise run matlab-link      link this file into conf.d + trust it (idempotent)
+#   mise run matlab-install   the above, then mise install + skills sync
 # (deliberately not in bootstrap/mise.toml [dotfiles]: that would install the
 #  MCP binary and 22 skills on every machine, MATLAB or not)
 #
