@@ -171,7 +171,7 @@ on-window-detected = [
 [exec]
 	inherit-env-vars = true
 [exec.env-vars]
-	PATH = '/Applications/kitty.app/Contents/MacOS:${HOME}/bin:${HOME}/.pixi/bin:/opt/homebrew/bin:/opt/homebrew/sbin:${PATH}'
+	PATH = '/Applications/kitty.app/Contents/MacOS:${HOME}/bin:${HOME}/.local/share/mise/shims:${HOME}/.pixi/bin:/opt/homebrew/bin:/opt/homebrew/sbin:${PATH}'
 	LANG = 'en_US.UTF-8'
 	LC_ALL = 'en_US.UTF-8'
 
@@ -232,7 +232,11 @@ on-window-detected = [
 	# end tell'
 	# '''
 	
-	# Open Kitty terminal with alt + enter shortcut
+	# Open Kitty terminal with alt + enter shortcut.
+	# --single-instance sends the request to the running kitty process, which
+	# opens a new OS window there instead of starting another app instance.
+	# The matching ~/.config/kitty/macos-launch-services-cmdline file carries
+	# the same flag for launches that bypass AeroSpace (Dock/Spotlight/open -a).
 	alt-enter = 'exec-and-forget kitty --single-instance -d ~'
 
 	# spacelist 

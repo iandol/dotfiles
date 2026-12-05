@@ -108,6 +108,7 @@
 "~/.config/kitty/kitty-keymap.py" = "~/.dotfiles/terminals/kitty/kitty-keymap.py"
 "~/.config/kitty/kitty.map" = "~/.dotfiles/terminals/kitty/kitty.map"
 "~/.config/kitty/quick-access-terminal.conf" = "~/.dotfiles/terminals/kitty/quick-access-terminal.conf"
+"~/.config/kitty/macos-launch-services-cmdline" = "~/.dotfiles/terminals/kitty/macos-launch-services-cmdline"
 "~/.config/kitty/colors.png" = "~/.dotfiles/terminals/colors.png"
 "~/.config/kitty/colors-dark.png" = "~/.dotfiles/terminals/colors-dark.png"
 "~/.config/alacritty.yml" = "~/.dotfiles/terminals/alacritty.yml"
