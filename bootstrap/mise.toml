@@ -43,8 +43,8 @@
 # --- ai: skills shared between Hermes and the agents directory --------------
 "~/.agents/skills/cagelab-task-development" = "~/.dotfiles/ai/skills/cagelab-task-development"
 "~/.hermes/skills/cagelab-task-development" = "~/.dotfiles/ai/skills/cagelab-task-development"
-"~/.agents/skills/matlab-class-based-tests" = "~/.dotfiles/ai/skills/matlab-class-based-tests"
-"~/.hermes/skills/matlab-class-based-tests" = "~/.dotfiles/ai/skills/matlab-class-based-tests"
+"~/.agents/skills/matlab-tests-opticka" = "~/.dotfiles/ai/skills/matlab-tests-opticka"
+"~/.hermes/skills/matlab-tests-opticka" = "~/.dotfiles/ai/skills/matlab-tests-opticka"
 "~/.agents/skills/alyx-api" = "~/.dotfiles/ai/skills/alyx-api"
 "~/.hermes/skills/alyx-api" = "~/.dotfiles/ai/skills/alyx-api"
 "~/.agents/skills/firecrawl-research-index" = "~/.dotfiles/ai/skills/firecrawl-research-index"

@@ -5,7 +5,7 @@ version: 1.0.0
 metadata:
   hermes:
     tags: [matlab, cagelab, opticka, psychtoolbox, behavioral-task, ied]
-    related_skills: [alyx-api, matlab-class-based-tests]
+    related_skills: [alyx-api, matlab-tests-opticka]
 ---
 
 # CageLab Task Development
