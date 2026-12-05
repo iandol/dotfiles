@@ -102,14 +102,20 @@ cmds:do-if-path $releases { |p|
 	set-env MATLAB_EXECUTABLE $p"/matlab" # matlab
 	#if (cmds:is-macos) { ln -sf $p"/maci64/mlint" $E:HOME/bin/mlint }
 }
+# Drop any inherited MATLAB_JAVA: it outranks JAVA_HOME *and* MATLAB's jenv
+# setting, so a value exported by a long-lived parent (herdr server, tmux, an
+# old gateway) survives edits to this file and silently breaks Java in MATLAB.
+unset-env MATLAB_JAVA
 if (cmds:is-macos) {
 	cmds:do-if-path [(/usr/libexec/java_home -v {25 21 17 11 8})] {|p| set-env JAVA_HOME $p }
-	cmds:do-if-path	[(/usr/libexec/java_home -v {21 17 11 8})] {|p| set-env MATLAB_JAVA $p }
 } elif (cmds:is-linux) {
-	var jj = [/usr/lib/jvm/temurin-{21 17 11 8}-jdk-amd64 
-		/usr/lib/jvm/java-{21 17 11 8}-openjdk-amd64 
-		$E:HOME'/.pixi/envs/openjdk/lib/jvm/']
-	cmds:do-if-path $jj { |p| set-env JAVA_HOME $p; set-env MATLAB_JAVA $p }
+	# Do NOT export MATLAB_JAVA: it takes precedence over JAVA_HOME *and* over
+	# MATLAB's own jenv setting, so a stale entry here silently disables Java
+	# (R2026b+ ships no JRE). mise supplies JAVA_HOME; MATLAB is pinned once with
+	#   matlab_jenv ~/.local/share/mise/installs/java/25
+	var jj = [/usr/lib/jvm/temurin-{25 21 17 11 8}-jdk-amd64 
+		/usr/lib/jvm/java-{21 17 11 8}-openjdk-amd64]
+	cmds:do-if-path $jj { |p| set-env JAVA_HOME $p }
 	# This breaks MESA drivers
 	# cmds:do-if-path [/usr/local/MATLAB/MATLAB_Runtime/R202{5b 5a 4b 4a 3b 3a}/] { |p| set-env LD_LIBRARY_PATH $p'runtime/glnxa64:'$p'bin/glnxa64:'$p'sys/os/glnxa64:'$p'extern/bin/glnxa64:'$p'sys/opengl/lib/glnxa64:'$E:LD_LIBRARY_PATH }
 }

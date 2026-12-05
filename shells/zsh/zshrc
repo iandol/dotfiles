@@ -60,8 +60,8 @@ zstyle ':autocomplete:*' add-semicolon no
 jl=("temurin-25-jdk" "temurin-21-jdk" "temurin-17-jdk" "java-21-openjdk" "java-17-openjdk")
 for j in $jl; do
 	if [[ -d "/usr/lib/jvm/${j}-amd64" ]]; then
+		# No MATLAB_JAVA: it overrides JAVA_HOME and MATLAB's jenv setting.
 		export JAVA_HOME="/usr/lib/jvm/${j}-amd64"
-		export MATLAB_JAVA="/usr/lib/jvm/${j}-amd64"
 		path=("${JAVA_HOME}/bin" $path) 
 		break
 	fi
