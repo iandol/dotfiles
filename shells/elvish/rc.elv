@@ -107,7 +107,12 @@ cmds:do-if-path $releases { |p|
 # old gateway) survives edits to this file and silently breaks Java in MATLAB.
 unset-env MATLAB_JAVA
 if (cmds:is-macos) {
-	cmds:do-if-path [(/usr/libexec/java_home -v {25 21 17 11 8})] {|p| set-env JAVA_HOME $p }
+	# mise activate above already exports JAVA_HOME for its java tool. Only fall
+	# back to Apple's java_home if mise provided none — and never let its exit 1
+	# ("Unable to locate a Java Runtime") abort the rest of this rc.
+	if (not (has-env JAVA_HOME)) {
+		try { set-env JAVA_HOME (/usr/libexec/java_home) } catch { }
+	}
 } elif (cmds:is-linux) {
 	# Do NOT export MATLAB_JAVA: it takes precedence over JAVA_HOME *and* over
 	# MATLAB's own jenv setting, so a stale entry here silently disables Java
