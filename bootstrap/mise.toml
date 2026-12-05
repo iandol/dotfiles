@@ -41,8 +41,6 @@
 [dotfiles]
 
 # --- ai: skills shared between Hermes and the agents directory --------------
-"~/.agents/skills/matlab-performance-optimizer" = "~/.dotfiles/ai/skills/matlab-performance-optimizer"
-"~/.hermes/skills/matlab-performance-optimizer" = "~/.dotfiles/ai/skills/matlab-performance-optimizer"
 "~/.agents/skills/cagelab-task-development" = "~/.dotfiles/ai/skills/cagelab-task-development"
 "~/.hermes/skills/cagelab-task-development" = "~/.dotfiles/ai/skills/cagelab-task-development"
 "~/.agents/skills/matlab-class-based-tests" = "~/.dotfiles/ai/skills/matlab-class-based-tests"
