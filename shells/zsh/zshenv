@@ -1,8 +1,9 @@
 # zshenv
 skip_global_compinit=1
 
-d="$HOME/.pixi/bin"
-[[ -d $d ]] && path=( "$d" "${path[@]}" )
+# Do NOT prepend ~/.pixi/bin here: zshenv runs for every zsh, including
+# non-interactive scripts and launchd jobs, and leaks pixi into their PATH.
+# Interactive shells get it from zshrc's FINALISE PATH block.
 
 d="$HOME/.local/share/uv/tools/argcomplete/lib/python3.13/site-packages/argcomplete/bash_completion.d"
 [[ -d $d ]] && fpath=( "$d" "${fpath[@]}" )

@@ -22,6 +22,8 @@ mydir=$(pwd)
 
 printf "\n\n======================================@$(date)\n"
 printf "---> Processing Bibliography file $infile in $mydir\n"
+printf "---> Path = $PATH\n"
+
 if [[ -s $infile ]]; then
 	printf '---> Minifying JSON...\n'
 	if jq --sort-keys --tab '. | del(.[]."abstract",.[]."keyword",.[]."publisher-place")' < $infile > temp.json; then

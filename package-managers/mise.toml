@@ -113,6 +113,7 @@ cargo-binstall = "latest"
 "npm:bats-support" = "latest"
 "npm:bats-assert" = "latest"
 "npm:supergateway" = { version = "latest", os = ["macos"] } # serve local mcp over the network
+herdr = "latest"
 # "npm:scrivener-mcp = { version = "latest", os = ["macos"] } # scrivener mcp server
 
 # ------------------------------------------------------------

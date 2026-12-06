@@ -529,14 +529,91 @@ fn installMATLAB {|&version='R2025b' &action='install' &products='' &dest=''|
 edit:add-var installMATLAB~ $installMATLAB~
 
 #====================================================Update code and OS
+# Update one repository without printing anything: every command's output is
+# captured and returned, so parallel workers can never interleave on screen.
+# Use `git -C` — Elvish's $pwd is process-global, so cd/tmp pwd would race
+# between peach workers.
+fn updateGitRepo {|x|
+	var out = [(styled "\n\n   🌗===   Git: Checking "$x"   ===🌓   \n" bold italic inverse yellow)]
+	var ok = $true
+
+	var oldbranch = ''
+	try { set oldbranch = (str:trim-space (git -C $x branch --show-current | slurp)) } catch { }
+
+	var @branches = []
+	try { set branches = [(git -C $x for-each-ref --format='%(refname:short)' refs/heads)] } catch { }
+
+	try {
+		timeout 10s git -C $x fetch -t -q --all > $path:dev-null 2>&1
+	} catch {
+		set ok = $false
+		set out = (conj $out (styled "	…couldn't fetch!\n" red))
+	}
+
+	# Stash local changes before switching branches.
+	var changes = ''
+	try { set changes = (git -C $x status --porcelain | slurp) } catch { }
+	var stashed = $false
+	if (not (eq $changes '')) {
+		set out = (conj $out (styled "	…local changes detected, stashing…\n" yellow))
+		try {
+			git -C $x stash push -u -m "Auto-stash before update on "(date) > $path:dev-null 2>&1
+			set stashed = $true
+		} catch {
+			set ok = $false
+			set out = (conj $out (styled "	…couldn't stash changes!\n" red))
+		}
+	}
+
+	for y $branches {
+		if (re:match '^(dev|main|master|umaster)' $y) {
+			set out = (conj $out (styled "--->>> Updating "$x": "$y"…\n" bold))
+			try {
+				git -C $x checkout -q $y > $path:dev-null 2>&1
+				var upstream = ''
+				try { set upstream = (str:trim-space (git -C $x rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>&1 | slurp)) } catch { }
+				if (eq $upstream '') {
+					set out = (conj $out "      …no upstream, skipped\n")
+				} else {
+					set out = (conj $out (timeout 60s git -C $x pull --ff-only -v 2>&1 | slurp))
+				}
+			} catch {
+				set ok = $false
+				set out = (conj $out (styled "	…couldn't pull!\n" red))
+			}
+		}
+	}
+
+	try { set out = (conj $out (git -C $x remote -v | slurp)) } catch { }
+	if (re:match 'upstream' (git -C $x remote | slurp)) {
+		set out = (conj $out (styled "--->>> Fetching upstream…\n" bold))
+		try {
+			set out = (conj $out (git -C $x fetch -v upstream 2>&1 | slurp))
+		} catch {
+			set ok = $false
+			set out = (conj $out (styled "  …couldn't fetch upstream!\n" red))
+		}
+	}
+
+	# Back where the user left it, then restore their changes.
+	if (not (eq $oldbranch '')) { try { git -C $x checkout -q $oldbranch > $path:dev-null 2>&1 } catch { } }
+	if $stashed {
+		set out = (conj $out (styled "	…unstashing changes…\n" yellow))
+		try {
+			set out = (conj $out (git -C $x stash pop 2>&1 | slurp))
+		} catch {
+			set ok = $false
+			set out = (conj $out (styled "	…couldn't pop stash, please resolve manually.\n" red))
+		}
+	}
+
+	put [$x $ok $out]
+}
+
 fn update {
 	sudo -Bv; msg "…Sudo priviledge obtained…"
 	sp -l
 	header1 "====>>> Start Update @ "(styled (date) bold)" <<<===="
-	if (cmds:not-path $E:HOME"/.x-cmd.root") { curl https://get.x-cmd.com | sh -i }
-	if (cmds:not-path $E:HOME"/.pixi") { curl -fsSL https://pixi.sh/install.sh | bash }
-	var olddir = (pwd)
-	var oldbranch = ''
 	var ul = [ ^
 		~/.dotfiles ~/Code/opticka ~/Code/CageLab-Code ~/Code/Setup ^
 		~/Code/matmoteGO ~/Code/PTBSimia ~/Code/Notes ^
@@ -548,56 +625,27 @@ fn update {
 		~/Code/scrivomatic ~/Code/dotpandoc ~/Code/bookends-tools ~/Code/pandocomatic ^
 		~/Code/gears ~/Code/paru ^
 		/media/$E:USER/data/Code/octicka /media/$E:USER/data/Code/Psychtoolbox-3]
-	for x $ul {
-		if (not (cmds:is-path $x/.git)) { continue }
-		header2 "Git: Checking "$x
-		tmp pwd = $x
-		try { set oldbranch = (git branch --show-current) } catch { }
-		var @branches = (git branch -l | each { |x| str:trim (str:trim-space $x) '* ' })
-		try { timeout 10s git fetch -t -q --all 2>$path:dev-null } catch { echo "\t…couldn't fetch!" }
-		
-		# Stash changes before working with branches
-		var changes = (git status --porcelain | slurp)
-		var stashed = $false
-		if (not (eq $changes '')) {
-			msg "	…local changes detected, stashing…"
-			try { 
-				git stash push -u -m "Auto-stash before update on "(date)
-				set stashed = $true
-			} catch {
-				msg "	…couldn't stash changes!"
-			}
+
+	var @repos = (each {|x| if (cmds:is-path $x/.git) { put $x } } $ul)
+	var workers = 6
+	msg "…Updating "(count $repos)" git repos in parallel ("$workers" workers); each repo's report prints as soon as its pull finishes…"
+	if (cmds:not-path $E:HOME"/.x-cmd.root") { curl https://get.x-cmd.com | sh -i }
+	if (cmds:not-path $E:HOME"/.pixi") { curl -fsSL https://pixi.sh/install.sh | bash }
+
+	# Repos are independent, so update them in parallel. peach streams each
+	# repo's report the moment that worker finishes; the single `each` stage is
+	# the only writer, so blocks print in completion order and never interleave.
+	var issues = 0
+	peach &num-workers=$workers {|x|
+		try { updateGitRepo $x } catch e {
+			put [$x $false [(styled "	…update crashed: "(to-string $e)"\n" red)]]
 		}
-		
-		for y $branches {
-			if (re:match '^(dev|main|master|umaster)' $y) {
-				msg "--->>> Updating "(styled $x bold)":"$y"…"
-				try {
-					git checkout -q $y 2>$path:dev-null
-					timeout 60s git pull --ff-only -v
-				} catch {
-					msg "	…couldn't pull!"
-				}
-			}
-		}
-		git remote -v
-		if (re:match 'upstream' (git remote | slurp)) {
-			msg "--->>> Fetching upstream…  "
-			try { git fetch -v upstream } catch { msg "  …couldn't fetch upstream!" }
-		}
-		try { git checkout -q $oldbranch 2>$path:dev-null } catch { }
-		
-		# Unstash changes after returning to original branch
-		if $stashed {
-			msg "	…unstashing changes…"
-			try { 
-				git stash pop 
-			} catch {
-				msg "	…couldn't pop stash, please resolve manually."
-			}
-		}
+	} $repos | each {|r|
+		each {|line| print $line } $r[2]
+		if (not $r[1]) { set issues = (+ $issues 1) }
 	}
-	cd $olddir
+	msg "…Git update finished: "(count $repos)" repos, "$issues" with issues"
+
 	cmds:if-external brew {
 		header2 "Updating BREW…"
 		set-env HOMEBREW_NO_BOTTLE_SOURCE_FALLBACK 'true'

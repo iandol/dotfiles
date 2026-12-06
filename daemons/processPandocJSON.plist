@@ -9,7 +9,7 @@
 		<key>LANG</key>
 		<string>en_US.UTF-8</string>
 		<key>PATH</key>
-		<string>/Users/ian/.local/share/mise/shims:/Users/ian/.local/bin:/Users/ian/bin:/opt/homebrew/bin</string>
+		<string>/bin:/usr/bin:/usr/local/bin:/Users/ian/.local/share/mise/shims:/Users/ian/.local/bin:/Users/ian/bin:/opt/homebrew/bin</string>
 	</dict>
 	<key>Label</key>
 	<string>org.iandol.processPandocJSON</string>
