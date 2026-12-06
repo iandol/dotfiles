@@ -1,3 +1,8 @@
+# //////////////////////////////////////////////////////////
+# //░█▀▀░█░░░█░█░▀█▀░█▀▀░█░█░░░█▀█░█░░░▀█▀░█▀█░█▀▀░█▀▀░█▀▀//
+# //░█▀▀░█░░░▀▄▀░░█░░▀▀█░█▀█░░░█▀█░█░░░░█░░█▀█░▀▀█░█▀▀░▀▀█//
+# //░▀▀▀░▀▀▀░░▀░░▀▀▀░▀▀▀░▀░▀░░░▀░▀░▀▀▀░▀▀▀░▀░▀░▀▀▀░▀▀▀░▀▀▀//
+# //////////////////////////////////////////////////////////
 use re; use str; use path; use file; use math; use epm; use platform; use md; use os; use flag
 use github.com/iandol/elvish-modules/cmds # my utility module
 fn msg { |@t| echo (styled "👉🏼 "$@t bold italic yellow) }
@@ -176,7 +181,7 @@ edit:add-var cagelab-zsh~ { ln -svf $E:HOME/Code/Setup/config/zshrc $E:HOME/.zsh
 
 #==================================================== - GENERAL
 if ( cmds:is-macos ) {
-	edit:add-var mano~ { |@cmds|
+	edit:add-var mano~ { |@cmds| # Open man pages as PDF in Preview.app
 		each {|c| mandoc -T pdf (man -w $c) | open -fa Preview.app } $cmds
 	}
 	if (cmds:is-file /usr/local/homebrew/bin/brew) { edit:add-var ibrew~ { |@in| arch -x86_64 /usr/local/homebrew/bin/brew $@in } }
@@ -188,22 +193,11 @@ if ( cmds:is-macos ) {
 	edit:add-var spotlighter~ { |@in| e:mdfind -onlyin (pwd) $@in }
 	edit:add-var dequarantine~ { |@in| e:xattr -v -d com.apple.quarantine $@in }
 	edit:add-var nitenite~ { e:exec pmset sleepnow }
-	edit:add-var startarp~ {
-		open -a LaunchControl.app
-		try { sudo launchctl start system/com.sangfor.EasyMonitor } catch { echo "EasyMonitor start error" }
-		try { launchctl start gui/501/com.sangfor.ECAgentProxy } catch { echo "ECAgentProxy start error" }
-		open "https://newvpn.arp.cn/com/installClient.html"
-		open "https://portal.arp.cn"
-	}
-	edit:add-var stoparp~ {
-		try { sudo launchctl stop system/com.sangfor.EasyMonitor } catch { echo "Can't stop EasyMonitor" }
-		try { launchctl stop gui/501/com.sangfor.ECAgentProxy } catch { echo "Can't stop ECAgentProxy" }
-	}
 } elif ( cmds:is-linux ) {
-	edit:add-var mano~ {|@cmds|
+	edit:add-var mano~ {|@cmds| # Open man pages as PDF in Zathura
 		each {|c| man -Tps $c | ps2pdf - | zathura - & } $cmds
 	}
-	edit:add-var smbfix~ { kill (pidof gvfsd-smb-browse) }
+	edit:add-var smbfix~ { kill (pidof gvfsd-smb-browse) } # Fix SMB browsing issues by killing the process
 	edit:add-var avahi-reset~ {
 		sudo systemctl stop avahi-daemon.socket
 		sudo systemctl stop avahi-daemon.service
@@ -219,10 +213,10 @@ if ( cmds:is-macos ) {
 	}
 }
 
-edit:add-var listUDP~ { |@in|
+edit:add-var listUDP~ { |@in| # List UDP connections matching the given pattern
 	msg "Searching for: "$@in
 	sudo lsof -i UDP -P | grep -E $@in }
-edit:add-var listTCP~ { |@in|
+edit:add-var listTCP~ { |@in| # List TCP connections matching the given pattern
 	msg "Searching for: "$@in
 	sudo lsof -i TCP -P | grep -E $@in }
 
@@ -248,7 +242,6 @@ cmds:if-external python3 {
 	edit:add-var urlencode~ { |@in| e:python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]));" $@in } 
 	edit:add-var urldecode~ { |@in| e:python3 -c "import sys, urllib.parse as ul; print(ul.unquote(sys.argv[1]));" $@in } 
 }
-cmds:if-external nvim { edit:add-var vi~ $e:nvim~ }
 
 #==================================================== - FUNCTIONS
 # from @krader https://skepticism.us/elvish/learn/useful-customizations.html#add-a-help-command
@@ -610,6 +603,9 @@ fn updateGitRepo {|x|
 	put [$x $ok $out]
 }
 
+#====================================================MAIN UPDATE FUNCTION
+# This function updates all git repositories listed in the $ul variable, 
+# as well as packages across macOS and Linux.
 fn update {
 	sudo -Bv; msg "…Sudo priviledge obtained…"
 	sp -l
@@ -629,22 +625,24 @@ fn update {
 	var @repos = (each {|x| if (cmds:is-path $x/.git) { put $x } } $ul)
 	var workers = 6
 	msg "…Updating "(count $repos)" git repos in parallel ("$workers" workers); each repo's report prints as soon as its pull finishes…"
-	if (cmds:not-path $E:HOME"/.x-cmd.root") { curl https://get.x-cmd.com | sh -i }
-	if (cmds:not-path $E:HOME"/.pixi") { curl -fsSL https://pixi.sh/install.sh | bash }
 
 	# Repos are independent, so update them in parallel. peach streams each
 	# repo's report the moment that worker finishes; the single `each` stage is
 	# the only writer, so blocks print in completion order and never interleave.
 	var issues = 0
-	peach &num-workers=$workers {|x|
-		try { updateGitRepo $x } catch e {
-			put [$x $false [(styled "	…update crashed: "(to-string $e)"\n" red)]]
+	var elapsed = 0
+	time &on-end={|d| set elapsed = $d } {
+		peach &num-workers=$workers {|x|
+			try { updateGitRepo $x } catch e {
+				put [$x $false [(styled "	…update crashed: "(to-string $e)"\n" red)]]
+			}
+		} $repos | each {|r|
+			each {|line| print $line } $r[2]
+			if (not $r[1]) { set issues = (+ $issues 1) }
 		}
-	} $repos | each {|r|
-		each {|line| print $line } $r[2]
-		if (not $r[1]) { set issues = (+ $issues 1) }
 	}
-	msg "…Git update finished: "(count $repos)" repos, "$issues" with issues"
+	msg "…Git update completed in "(printf "%.2f" $elapsed)" seconds ("(count $repos)" repos, "$issues" with issues)"
+
 
 	cmds:if-external brew {
 		header2 "Updating BREW…"
@@ -667,14 +665,10 @@ fn update {
 		cmds:if-external fwupdmgr { try { msg "\tfirmware…"; fwupdmgr get-upgrades } catch { } }
 	}
 
-	# update cogmoteGO
-	try { curl -sS https://raw.githubusercontent.com/cagelab/cogmoteGO/main/install.sh | sh } catch { }
-
 	# update other tools
 	cmds:if-external mise { header2 "Update mise"; mise self-update -y; mise upgrade -y; mise prune -y }	
 	cmds:if-external nvim { header2 "Update NVIM plugins…"; nvim --headless "+Lazy! sync" +qa }
 	cmds:if-external ya { header2 "Update Yazi"; ya pkg upgrade --discard }
- 
 	try { header2 "Updating Elvish Packages…"; epm:upgrade } catch { echo "Couldn't update EPM packages…" }
 	try { cmds:if-external x-cmd { header2 "Update 文 x-cmd"; x-cmd upgrade; x-cmd update; x-cmd env upgrade --all --force; x-cmd elv --setup mod } } catch { }
 	header1 "====>>> Finish Update @ "(styled (date) bold)" <<<===="

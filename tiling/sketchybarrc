@@ -86,14 +86,10 @@ done
 ##### Adding Left Items #####
 # We add some regular items to the left side of the bar, where
 # only the properties deviating from the current defaults need to be set
-sketchybar	--add item chevron left					\
-			--set chevron	icon=❧					\
-							label.drawing=off		\
-							padding_right=0			\
-							icon.padding_left=0		\
-							icon.padding_right=0	\
-			--add item front_app left				\
-			--set front_app	icon.drawing=off		\
+sketchybar	--add item front_app left				\
+			--set front_app	icon.drawing=on			\
+							icon.font="sketchybar-app-font:Regular:16.0" \
+							icon.padding_right=4	\
 							padding_left=0			\
 							padding_right=0			\
 							script="$PLUGIN_DIR/front_app.sh" \

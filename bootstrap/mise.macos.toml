@@ -118,6 +118,7 @@ homebrew_metadata = true
 "brew-cask:font-alegreya-sans" = "latest"
 "brew-cask:font-manrope" = "latest"
 "brew-cask:font-montserrat" = "latest"
+"brew-cask:font-sketchybar-app-font" = "latest"
 
 # --- clash GUI --------------------------------------------------------------
 "brew-cask:clash-verge-rev" = "latest"
