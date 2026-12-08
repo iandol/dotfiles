@@ -69,10 +69,10 @@ mosh = "latest"
 rclone = "latest"
 "conda:minio-client" = "latest"
 tssh = "latest"
-"conda:tsshd" = "latest"
+"aqua:trzsz/tsshd" = "latest"
+trzsz-go = "latest"
 tmux = "latest"
 "conda:tmuxp" = "latest"
-trzsz-go = "latest"
 
 # ------------------------------------------------------------
 # Archive utilities
@@ -329,8 +329,11 @@ run = "sudo ~/bin/snapcache.sh"
 
 [settings]
 
+experimental = true
 minimum_release_age = "1h"
 github.credential_command = "gh auth token"
+cargo.binstall = true
+cargo.binstall_native = true
 
 # Use conda-forge for all conda: tools
 conda.channel = "conda-forge"
