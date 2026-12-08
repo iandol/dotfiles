@@ -1,0 +1,23 @@
+# Omarchy (Arch Linux + Hyprland) — selected with MISE_ENV=omarchy
+#
+# bootstrap.sh detects Omarchy/Arch, sets MISE_ENV=omarchy and
+# MISE_AUTO_ENV=false, so mise.linux.toml (apt/i3/sway) is NOT loaded.
+# This file is the whole platform layer for the machine role.
+#
+# `dotfile_groups = ["omarchy"]` is a whitelist: common and nvim are not
+# selected, so the normal shared dotfiles and nvim config do not deploy here.
+# Put Omarchy-only files under ~/.dotfiles/omarchy/ mirroring $HOME.
+
+[bootstrap]
+dotfile_groups = ["omarchy"]
+
+[bootstrap.packages]
+# Official Arch repositories only (mise's pacman manager does not handle AUR).
+# Omarchy already supplies its desktop; keep this list to bootstrap essentials
+# and add only what this machine really needs.
+"pacman:base-devel" = "latest"
+"pacman:git" = "latest"
+"pacman:curl" = "latest"
+"pacman:file" = "latest"
+"pacman:zsh" = "latest"
+"pacman:openssh" = "latest"

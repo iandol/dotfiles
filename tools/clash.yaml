@@ -10,3 +10,4 @@ prepend:
   - 'DOMAIN-SUFFIX,bigmodel.cn,DIRECT'
   - 'DOMAIN-SUFFIX,z.ai,DIRECT'
   - 'DOMAIN-SUFFIX,codeberg.org,DIRECT'
+  - 'DOMAIN-SUFFIX,deepseek.com,DIRECT'

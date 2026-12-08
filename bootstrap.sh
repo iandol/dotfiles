@@ -12,7 +12,7 @@
 #   ./bootstrap.sh --no-brew    skip the Homebrew install
 #   ./bootstrap.sh -n           preview: show what mise would change
 #
-# Platforms: macOS, Ubuntu, Raspberry Pi OS, WSL.
+# Platforms: macOS, Ubuntu, Raspberry Pi OS, WSL, Arch/Omarchy.
 #
 # The previous rotz/imperative script is kept as archived/bootstrap-rotz.sh.
 
@@ -66,7 +66,7 @@ bootstrap/post.sh for the imperative remainder.
   ./bootstrap.sh --gui        macOS: also install the GUI casks (env gui)
   ./bootstrap.sh --no-brew    skip the Homebrew install
 
-Platforms: macOS, Ubuntu, Raspberry Pi OS, WSL.
+Platforms: macOS, Ubuntu, Raspberry Pi OS, WSL, Arch/Omarchy.
 
 The previous rotz/imperative script is kept as archived/bootstrap-rotz.sh.
 EOF
@@ -81,6 +81,12 @@ detect_platform() {
 	Linux)
 		if grep -qi microsoft /proc/version 2>/dev/null; then
 			PLATFORM="wsl"
+		elif [[ -f /etc/omarchy-release ]] ||
+			grep -qi '^ID=omarchy' /etc/os-release 2>/dev/null ||
+			command -v omarchy >/dev/null 2>&1; then
+			PLATFORM="omarchy"
+		elif [[ -f /etc/arch-release ]]; then
+			PLATFORM="arch"
 		elif grep -qi raspberry /proc/device-tree/model 2>/dev/null; then
 			PLATFORM="rpi"
 		elif [[ "${arch}" == aarch64 || "${arch}" == armv7l || "${arch}" == armv6l ]]; then
@@ -113,6 +119,8 @@ platform_envs() {
 	ubuntu) envs="${envs:+${envs},}ubuntu" ;;
 	rpi) envs="${envs:+${envs},}rpi" ;;
 	wsl) envs="${envs:+${envs},}wsl" ;;
+	omarchy) envs="${envs:+${envs},}omarchy" ;;
+	arch) envs="${envs:+${envs},}arch" ;;
 	esac
 	if [[ "${PLATFORM}" == macos ]] && ((WITH_GUI)); then
 		envs="${envs:+${envs},}gui"
@@ -140,6 +148,16 @@ seed_linux() {
 	have file || missing+=(file)
 	have gcc || missing+=(build-essential)
 	have cc || missing+=(build-essential)
+
+	# Arch/Omarchy: use pacman, never apt. `--needed` makes this idempotent.
+	if [[ "${PLATFORM}" == omarchy || "${PLATFORM}" == arch ]]; then
+		have pacman || die "pacman is required on ${PLATFORM}"
+		step "Installing bootstrap prerequisites with pacman"
+		run sudo pacman -S --needed --noconfirm git curl file base-devel ||
+			die "Could not install bootstrap prerequisites"
+		return 0
+	fi
+
 	((${#missing[@]})) || return 0
 
 	step "Installing bootstrap prerequisites: ${missing[*]}"
@@ -167,6 +185,12 @@ ensure_mise() {
 install_homebrew() {
 	((WITH_BREW)) || { info "Skipping Homebrew (--no-brew)"; return 0; }
 	[[ "${PLATFORM}" == wsl ]] && { info "Skipping Homebrew under WSL"; return 0; }
+	case "${PLATFORM}" in
+	omarchy | arch)
+		info "Skipping Homebrew on Arch-based ${PLATFORM}"
+		return 0
+		;;
+	esac
 
 	local prefixes prefix
 	if [[ "${PLATFORM}" == macos ]]; then
@@ -232,7 +256,7 @@ main() {
 
 	case "${PLATFORM}" in
 	macos) seed_macos ;;
-	ubuntu | rpi | wsl) seed_linux ;;
+	ubuntu | rpi | wsl | omarchy | arch) seed_linux ;;
 	esac
 
 	ensure_mise
@@ -242,6 +266,11 @@ main() {
 	local envs args=()
 	envs="$(platform_envs)"
 	export MISE_ENV="${envs}"
+	# Omarchy/Arch must not load mise.linux.toml (apt + i3/sway). Omarchy's
+	# mise.omarchy.toml is the complete platform layer.
+	if [[ "${PLATFORM}" == omarchy || "${PLATFORM}" == arch ]]; then
+		export MISE_AUTO_ENV=false
+	fi
 	args=(bootstrap --yes)
 	((DRY_RUN)) && args=(bootstrap --dry-run)
 	((${#MISE_EXTRA[@]})) && args+=("${MISE_EXTRA[@]}")
