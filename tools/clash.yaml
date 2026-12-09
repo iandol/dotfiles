@@ -7,7 +7,16 @@ dns:
   use-system-hosts: false
 
 prepend:
+  - 'IP-CIDR,100.112.0.0/16,DIRECT'
+  - 'IP-CIDR6,fd00:1:1::0/64,DIRECT'
+  - 'IP-CIDR6,fd00::0/64,DIRECT'
   - 'DOMAIN-SUFFIX,bigmodel.cn,DIRECT'
   - 'DOMAIN-SUFFIX,z.ai,DIRECT'
+  - 'DOMAIN-SUFFIX,smoot.apple.com,🔰 节点选择'
+  - 'DOMAIN-SUFFIX,apple-relay.apple.com,🔰 节点选择'
+  - 'DOMAIN-SUFFIX,cell.com,DIRECT'
+  - 'DOMAIN-SUFFIX,science.org,DIRECT'
+  - 'DOMAIN-SUFFIX,physiology.org,DIRECT'
+  - 'DOMAIN-SUFFIX,elsevier.com,DIRECT'
   - 'DOMAIN-SUFFIX,codeberg.org,DIRECT'
   - 'DOMAIN-SUFFIX,deepseek.com,DIRECT'
