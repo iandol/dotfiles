@@ -466,6 +466,15 @@ run = "sudo ~/bin/snapcache.sh"
 
 experimental = true
 minimum_release_age = "1h"
+
+# Rolling tools: never pin. `locked` (or `mise install --locked`) rejects any
+# tool or declared skill that mise.lock does not name, and a lockfile would hold
+# every `latest`/`lts` request at whatever version it recorded. Both are off on
+# purpose so each install/upgrade re-resolves to the newest allowed version;
+# `mise lock --global` is intentionally not used here.
+locked = false
+lockfile = false
+
 github.credential_command = "gh auth token"
 cargo.binstall = true
 cargo.binstall_native = true
