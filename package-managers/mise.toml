@@ -269,10 +269,9 @@ PY
   changed=1
 fi
 
-if [ "$changed" = "1" ]; then
-  mise install
-  mise skills sync --global
-fi
+# Always converge installed state, including after a git pull that changed pins.
+mise install
+mise skills sync --global
 
 mise which matlab-mcp-server
 matlab-mcp-server --version
