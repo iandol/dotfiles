@@ -1,0 +1,8 @@
+[Unit]
+Description=Update the MATLAB MCP server and toolkit skills
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.dotfiles/tools/matlab/matlab-update.sh

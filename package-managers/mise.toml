@@ -165,6 +165,137 @@ printf 'skills declared: %s\n' "$(mise skills ls | wc -l)"
 mise which matlab-mcp-server
 '''
 
+[tasks.matlab-update]
+description = "Update the MATLAB MCP server and toolkit skills to the latest releases"
+run = '''
+set -eu
+bundle="$HOME/.dotfiles/package-managers/mise.matlab-agentic.toml"
+catalog="$HOME/.local/share/matlab-agentic/toolkit/tools-catalog/matlab-core"
+[ -f "$bundle" ] || { echo "missing $bundle" >&2; exit 1; }
+[ -L "$HOME/.config/mise/conf.d/matlab-agentic.toml" ] || {
+  echo "MATLAB agentic config is not linked on this host; nothing to update."
+  exit 0
+}
+
+# `mise latest` honours minimum_release_age; git tags are the no-auth fallback.
+mcp_latest=$(mise latest github:matlab/matlab-mcp-server 2>/dev/null || true)
+if [ -z "$mcp_latest" ]; then
+  mcp_latest=$(git ls-remote --tags --refs https://github.com/matlab/matlab-mcp-server.git 'v*' 2>/dev/null \
+    | awk '{ sub("refs/tags/v", "", $2); print $2 }' \
+    | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+    | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
+fi
+skill_ref=$(git ls-remote --tags --refs https://github.com/matlab/matlab-agentic-toolkit.git 'MATK-*' 2>/dev/null \
+  | awk '{ sub("refs/tags/", "", $2); print $2 }' \
+  | sort | tail -1)
+
+mcp_cur=$(python3 - "$bundle" <<'PY'
+import re, sys
+m = re.search(r'"github:matlab/matlab-mcp-server"\s*=\s*\{[^\n]*?version\s*=\s*"([^"]+)"', open(sys.argv[1]).read())
+print(m.group(1) if m else "")
+PY
+)
+skill_cur=$(python3 - "$bundle" <<'PY'
+import re, sys
+refs = sorted(set(re.findall(r'(?m)^ref = "([^"]+)"$', open(sys.argv[1]).read())))
+print("|".join(refs))
+PY
+)
+if [ -z "$mcp_latest" ] || [ -z "$skill_ref" ] || [ -z "$mcp_cur" ] || [ -z "$skill_cur" ]; then
+  echo "could not determine current or latest versions" >&2
+  exit 1
+fi
+
+echo "MCP server: $mcp_cur -> $mcp_latest"
+echo "toolkit:    $skill_cur -> $skill_ref"
+
+if [ "${MATLAB_UPDATE_CHECK:-0}" = "1" ]; then
+  if [ "$mcp_cur" = "$mcp_latest" ] && [ "$skill_cur" = "$skill_ref" ]; then
+    echo "up to date"
+    exit 0
+  fi
+  echo "update available"
+  exit 1
+fi
+
+changed=0
+if [ "$mcp_cur" != "$mcp_latest" ]; then
+  python3 - "$bundle" "$mcp_latest" <<'PY'
+import re, sys
+path, version = sys.argv[1], sys.argv[2]
+text = open(path).read()
+new = re.sub(
+    r'("github:matlab/matlab-mcp-server"\s*=\s*\{[^\n]*?version\s*=\s*")[^"]+(")',
+    lambda m: m.group(1) + version + m.group(2),
+    text,
+)
+new = re.sub(
+    r'(#\s+tool\s+github:matlab/matlab-mcp-server )\S+',
+    lambda m: m.group(1) + version,
+    new,
+)
+open(path, "w").write(new)
+PY
+  changed=1
+fi
+
+if [ "$skill_cur" != "$skill_ref" ]; then
+  python3 - "$bundle" "$skill_ref" <<'PY'
+import re, sys
+path, ref = sys.argv[1], sys.argv[2]
+text = open(path).read()
+text = re.sub(r'(?m)^ref = "[^"]+"$', 'ref = "' + ref + '"', text)
+text = re.sub(r'(#\s+skills \d+ skills of )\S+', lambda m: m.group(1) + ref, text)
+open(path, "w").write(text)
+PY
+  # mise only stores skill directories, so refresh the MCP tools catalog too.
+  if [ -d "$(dirname "$catalog")" ]; then
+    tmp=$(mktemp -d)
+    trap 'rm -r "$tmp"' EXIT
+    git clone --quiet --depth 1 --branch "$skill_ref" \
+      https://github.com/matlab/matlab-agentic-toolkit.git "$tmp/toolkit"
+    [ -f "$tmp/toolkit/tools-catalog/matlab-core/tools.json" ] || {
+      echo "tools catalog missing from toolkit $skill_ref" >&2
+      exit 1
+    }
+    python3 - "$tmp/toolkit/tools-catalog/matlab-core" "$catalog" <<'PY'
+import os, shutil, sys
+src, dst = sys.argv[1], sys.argv[2]
+if os.path.isdir(dst):
+    shutil.rmtree(dst)
+shutil.copytree(src, dst)
+PY
+  fi
+  changed=1
+fi
+
+if [ "$changed" = "1" ]; then
+  mise install
+  mise skills sync --global
+fi
+
+mise which matlab-mcp-server
+matlab-mcp-server --version
+printf 'skills declared: %s\n' "$(mise skills ls | wc -l)"
+printf 'skills commit:   %s\n' "$(mise skills ls | awk '{print $3}' | sort -u | tr '\n' ' ')"
+if [ -f "$catalog/VERSION" ]; then
+  printf 'toolkit catalog version: %s (reinstall its .mltbx when this changes)\n' \
+    "$(awk 'NF && $1 !~ /^#/ { v=$1 } END { print v }' "$catalog/VERSION")"
+fi
+if [ "$changed" = "1" ] && ! git -C "$HOME/.dotfiles" diff --quiet -- package-managers/mise.matlab-agentic.toml; then
+  echo "dotfiles changed: review and commit package-managers/mise.matlab-agentic.toml"
+fi
+echo "Restart the Hermes gateway or run /reload-mcp to use the new server."
+'''
+
+[tasks.matlab-schedule]
+description = "Install the weekly MATLAB update scheduler (systemd timer or launchd agent)"
+run = '''sh "$HOME/.dotfiles/tools/matlab/install-scheduler.sh"'''
+
+[tasks.matlab-unschedule]
+description = "Remove the weekly MATLAB update scheduler"
+run = '''sh "$HOME/.dotfiles/tools/matlab/uninstall-scheduler.sh"'''
+
 # MATLAB Package Manager (mpm): installs MATLAB, toolboxes and support packages
 # from the command line. Independent of the agentic toolkit above — not run by
 # matlab-install. MathWorks ships one rolling binary per platform, so the task

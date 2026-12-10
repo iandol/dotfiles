@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly update of the MATLAB MCP server and toolkit skills
+
+[Timer]
+OnCalendar=Sun 03:00
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

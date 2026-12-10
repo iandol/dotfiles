@@ -6,7 +6,7 @@
 # (deliberately not in bootstrap/mise.toml [dotfiles]: that would install the
 #  MCP binary and 22 skills on every machine, MATLAB or not)
 #
-#   tool   github:matlab/matlab-mcp-server 0.16.2 -> ~/.local/share/mise/shims/matlab-mcp-server
+#   tool   github:matlab/matlab-mcp-server 0.17.0 -> ~/.local/share/mise/shims/matlab-mcp-server
 #   skills 22 skills of MATK-2026.12.a            -> ~/.agents/skills/matlab/<skill> (symlinks)
 #
 # ~/.agents/skills is the one root both agents read: OpenCode scans it natively
@@ -31,7 +31,7 @@ auto_sync = true
 prune = true
 
 [tools]
-"github:matlab/matlab-mcp-server" = { version = "0.16.2", matching = "matlab-mcp-server-", rename_exe = "matlab-mcp-server" }
+"github:matlab/matlab-mcp-server" = { version = "0.17.0", matching = "matlab-mcp-server-", rename_exe = "matlab-mcp-server" }
 
 [skills.matlab-create-live-script]
 source = "github:matlab/matlab-agentic-toolkit"
