@@ -12,6 +12,9 @@ return {
 	---@type neotree.Config
 	opts = {
 		popup_border_style = "", -- "" to use 'winborder' on Neovim v0.11+
+		source_selector = {
+			winbar = true,
+		},
 		window = {
 			position = "right",
 			width = 40,
