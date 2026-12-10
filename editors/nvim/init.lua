@@ -25,10 +25,27 @@ vim.lsp.config("lua_ls", {
 	},
 })
 
--- Do not hard-code the macOS MATLAB path on every OS.
+-- Resolve the MATLAB install root, i.e. what matlab_ls expects as
+-- installPath. MATLAB_ROOT wins; otherwise use the newest install in the
+-- platform's default location: /usr/local/MATLAB/R* on Linux,
+-- /Applications/MATLAB_R*.app on macOS. Stay unset on other platforms.
+local function matlab_install()
+	local dirs = {}
+	if vim.fn.has("linux") == 1 then
+		dirs = vim.fn.glob("/usr/local/MATLAB/R*", false, true)
+	elseif vim.fn.has("mac") == 1 then
+		dirs = vim.fn.glob("/Applications/MATLAB_R*.app", false, true)
+	end
+	dirs = vim.tbl_filter(function(p)
+		return vim.fn.isdirectory(p) == 1
+	end, dirs)
+	table.sort(dirs)
+	return dirs[#dirs]
+end
+
 local matlab_root = vim.env.MATLAB_ROOT
-if not matlab_root and vim.fn.has("mac") == 1 then
-	matlab_root = "/Applications/MATLAB_R2026a.app"
+if matlab_root == nil or matlab_root == "" then
+	matlab_root = matlab_install()
 end
 if matlab_root then
 	vim.lsp.config("matlab_ls", {
@@ -64,6 +81,9 @@ vim.api.nvim_create_autocmd("FileType", {
 	end,
 })
 
+-- Native multicursor helpers (0.13+; no-op on older Neovim).
+require("multicursor").setup()
+
 -- Keymaps ---------------------------------------------------------------------
 local km = vim.keymap
 km.set("n", "<leader>o", ":update<CR> :source<CR>", { desc = "Reload File" })
@@ -90,8 +110,8 @@ if vim.fn.exists(":connect") == 2 then
 end
 
 -- Neovim 0.13 changes Q from "replay recorded register" to "add multicursor".
--- Native multicursor: Q / Ctrl-click, zq, gQ, Ctrl-L. If the old macro replay
--- is needed, opt in explicitly:
+-- Native multicursor: Q / v_Q, zq{motion}, gQ, q=, ]C/[C, Ctrl-L, Ctrl-click.
+-- If the old macro replay is needed, opt in explicitly:
 -- vim.keymap.set("n", "Q", function()
 -- 	local reg = vim.fn.reg_recorded()
 -- 	return reg == "" and "" or ("@" .. reg)

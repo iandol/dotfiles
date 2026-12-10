@@ -49,7 +49,32 @@ Branch: `nvim-0.13-modernize`
   replaying the recorded register. The old behaviour is left commented so it
   can be enabled deliberately.
 
+## Native multicursor
+
+Neovim 0.13's multicursor is built in; this branch adds only a few convenience
+mappings around it. The core keys remain native:
+
+| Key | Action |
+|---|---|
+| `Q` | toggle a cursor at the cursor/click position |
+| `zq{motion}` | place cursors at each target (`zq*`, `zqgn`, `zqw`, …) |
+| `{Visual}Q` | one cursor per selected line |
+| `gQ` | restore the previous multicursor set |
+| `<C-l>` | clear cursors in the current buffer |
+| `]C` / `[C` | jump to the next/previous cursor |
+| `g<C-a>` | insert an ascending counter at each cursor |
+
+Added helpers:
+
+- `<leader>ma` — add cursors at every whole-word match of the word under the
+  cursor (uses the `nvim.multicursor` extmark namespace)
+- `<leader>mc` — clear the current buffer's cursors
+- `<leader>ms` — show the current cursor count
+
+The helpers are no-ops on Neovim 0.12; native multicursor itself requires 0.13.
+
 ## Verification
+
 
 Tested headlessly with both installed binaries:
 
