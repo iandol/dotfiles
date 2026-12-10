@@ -170,7 +170,9 @@ description = "Update the MATLAB MCP server and toolkit skills to the latest rel
 run = '''
 set -eu
 # `mise run` does not guarantee mise itself is on PATH (macOS launchd/ssh).
-PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+# Append, don't prepend: mise's tool shims must stay first or a stale
+# /usr/local/bin/matlab-mcp-server shadows the configured version.
+PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
 export PATH
 bundle="$HOME/.dotfiles/package-managers/mise.matlab-agentic.toml"
 catalog="$HOME/.local/share/matlab-agentic/toolkit/tools-catalog/matlab-core"
