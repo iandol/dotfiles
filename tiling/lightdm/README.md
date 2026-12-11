@@ -17,16 +17,36 @@ distribution). `lightdm-slick-greeter` is not packaged here either.
 
 ## Install, preview, revert
 
+`mise bootstrap` installs both files; no manual command is needed:
+
+- the conffile is `[bootstrap.files."/etc/lightdm/lightdm-gtk-greeter.conf"]` in
+  `bootstrap/mise.linux.toml` — declarative, so `mise bootstrap files status`
+  reports drift;
+- the wallpaper is `install_greeter_wallpaper()` in `bootstrap/post.sh`, because
+  `[bootstrap.files]` reads its source as UTF-8 text and fails on a JPEG
+  (`stream did not contain valid UTF-8`). It is guarded on the conffile, which
+  mise writes earlier in the same run, so a host without a greeter skips it.
+
 ```sh
-sudo install -m644 tiling/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/
+cd ~/.dotfiles/bootstrap && mise bootstrap --only files,task   # greeter bits only
+cd ~/.dotfiles/bootstrap && mise bootstrap                     # everything
 lightdm --test-mode --debug        # preview inside the current session
 sudo systemctl restart lightdm     # apply; ends every open session
+```
+
+Without mise, from the repo root, the two files are just copies:
+
+```sh
+sudo install -m644 tiling/lightdm/lightdm-gtk-greeter.conf /etc/lightdm/
+sudo install -d -m755 /usr/share/lightdm/backgrounds
+sudo install -m644 terminals/ristretto.jpg /usr/share/lightdm/backgrounds/
 ```
 
 Revert:
 
 ```sh
 sudo rm /etc/lightdm/lightdm-gtk-greeter.conf
+sudo rm /usr/share/lightdm/backgrounds/ristretto.jpg
 ```
 
 Every value that matters also comes from
@@ -38,7 +58,7 @@ is a GUI editor for the same file if you would rather click than type.
 
 | key | meaning |
 | --- | --- |
-| `background` | image readable by user `lightdm` (home dirs are 755, so a dotfiles path works) |
+| `background` | absolute system path (`/usr/share/lightdm/backgrounds/`), installed from `terminals/ristretto.jpg`; see below for why it cannot be a dotfiles or relative path |
 | `user-background` | `false` keeps that image for every user instead of each user's own wallpaper |
 | `theme-name` / `icon-theme-name` | any installed GTK / icon theme |
 | `cursor-theme-size` | pixels — the 24 px default is a speck on a 4K panel |
@@ -46,6 +66,38 @@ is a GUI editor for the same file if you would rather click than type.
 | `xft-dpi` | **the HiDPI fix**; the greeter runs before `~/.xprofile`, so it never inherits the session dpi and falls back to 96 |
 | `panel-position`, `indicators`, `clock-format` | the bar across the top |
 | `active-monitor` | `#cursor` draws the login box on the monitor under the pointer |
+
+## Why `background` is a system path
+
+`background=` takes one literal path — there is no `~` expansion, no `$HOME`
+expansion, and no relative-path base. `background_config_initialize()` copies
+the value with `g_strdup()`, and `background_new()` hands it straight to
+`gdk_pixbuf_new_from_file()`
+([src/greeterbackground.c](https://github.com/Xubuntu/lightdm-gtk-greeter/blob/master/src/greeterbackground.c)).
+
+A relative path would therefore resolve against the process working directory,
+which is not yours: LightDM's session child calls `chdir(home_directory)` before
+`execve()`
+([src/session-child.c](https://github.com/canonical/lightdm/blob/main/src/session-child.c)),
+and the greeter runs as user `lightdm`, home `/var/lib/lightdm` —
+`drwxr-x---`, unreadable to anyone else. `lightdm --test-mode` instead runs from
+*your* shell's cwd, so a relative path would appear to work in the preview and
+then fail at the real login screen. That is the worst failure mode available
+here: silent, and only visible at the login box.
+
+Two further reasons not to point `background` into `~/.dotfiles`:
+
+- it must be readable by user `lightdm` at greeter time, so it depends on the
+  home directory's traverse bit — `/home/cog5` is 755 on this machine, but that
+  is a per-machine accident, not something the repo can promise;
+- a dotfiles path re-introduces the user name this file is trying not to
+  hard-code.
+
+Copying the image to a system path fixes all three and keeps the tracked config
+identical on every machine; `mise bootstrap` performs that copy (see
+[Install](#install-preview-revert)). A missing file is not fatal: the greeter
+logs `[Background] Failed to load background: ...` and keeps the default
+background.
 
 ## Where greeter-session comes from
 

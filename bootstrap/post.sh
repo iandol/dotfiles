@@ -11,7 +11,8 @@
 #
 # Kept here:
 #   git configuration, zsh plugin manager, x-cmd,
-#   diff-so-fancy fatpack, Flatpak remote + apps, macOS Finder flag
+#   diff-so-fancy fatpack, Flatpak remote + apps, LightDM greeter wallpaper,
+#   macOS Finder flag
 
 set -uo pipefail
 
@@ -228,6 +229,42 @@ setup_flatpak() {
 
 
 # ---------------------------------------------------------------------------
+# LightDM greeter wallpaper
+# ---------------------------------------------------------------------------
+# [bootstrap.files] cannot own this one: it reads the source as UTF-8 text, and
+# a JPEG fails with "failed to read source ... stream did not contain valid
+# UTF-8" (verified, mise 2026.12.6). The conffile next to it *is* declarative;
+# only the binary needs this step.
+#
+# The greeter's background= is one literal path — no ~, no relative form — and
+# the greeter runs as user lightdm after chdir to /var/lib/lightdm, so a
+# dotfiles path cannot be used. Copy the image to the path the conffile names.
+GREETER_CONF="/etc/lightdm/lightdm-gtk-greeter.conf"
+GREETER_WALLPAPER_SRC="${DOTFILES}/terminals/ristretto.jpg"
+GREETER_WALLPAPER_DST="/usr/share/lightdm/backgrounds/ristretto.jpg"
+
+install_greeter_wallpaper() {
+	local src="${GREETER_WALLPAPER_SRC}" dst="${GREETER_WALLPAPER_DST}"
+
+	# The guard is the conffile, which [bootstrap.files] writes earlier in the
+	# run: hosts without the greeter have neither and are skipped.
+	[[ -f "${GREETER_CONF}" ]] || return 0
+	[[ -f "${src}" ]] || { warn "Greeter wallpaper source missing: ${src}"; return 0; }
+
+	if cmp -s "${src}" "${dst}"; then
+		ok "LightDM greeter wallpaper already installed"
+		return 0
+	fi
+
+	step "Installing LightDM greeter wallpaper"
+	# Explicit -d/-m rather than `install -Dm644`: the directory is read by user
+	# lightdm, and -D takes its mode from the umask.
+	sudo install -d -m 0755 "$(dirname "${dst}")" &&
+		sudo install -m 0644 "${src}" "${dst}" ||
+		warn "Could not install ${dst}; the greeter keeps its default background"
+}
+
+# ---------------------------------------------------------------------------
 # macOS — replaces setup_macos()'s chflags (Xcode CLT is checked by bootstrap.sh)
 # ---------------------------------------------------------------------------
 setup_macos() {
@@ -245,6 +282,7 @@ main() {
 	setup_git
 	setup_zsh
 	install_xcmd
+	install_greeter_wallpaper
 	case "${PLATFORM}" in
 	ubuntu | rpi | wsl) install_diff_so_fancy_fatpack ;;
 	esac

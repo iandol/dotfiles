@@ -22,8 +22,8 @@ if (( ! YAZI_ONLY )); then
 	eget zyedidia/eget "${UPGRADE_FLAG[@]}" --to=/usr/local/bin
 	eget bluenviron/mediamtx "${UPGRADE_FLAG[@]}" --to=/usr/local/bin
 
-	[[ $OS = "Linux" ]] && eget volllly/rotz "${UPGRADE_FLAG[@]}" --to=/usr/local/bin -a gnu.zip
-	[[ $OS = "Darwin" ]] && eget volllly/rotz "${UPGRADE_FLAG[@]}" --to=/usr/local/bin -a darwin.zip
+	#[[ $OS = "Linux" ]] && eget volllly/rotz "${UPGRADE_FLAG[@]}" --to=/usr/local/bin -a gnu.zip
+	#[[ $OS = "Darwin" ]] && eget volllly/rotz "${UPGRADE_FLAG[@]}" --to=/usr/local/bin -a darwin.zip
 fi
 
 [[ $OS = "Linux" ]] && eget --pre-release sxyazi/yazi --to=$HOME/bin --file="yazi" -a gnu.zip \
@@ -32,8 +32,8 @@ fi
 	&& eget --pre-release "${UPGRADE_FLAG[@]}" sxyazi/yazi --to=$HOME/bin --file="ya"
 
 if (( ! YAZI_ONLY )); then
-	[[ $OS = "Linux" ]] && eget v2fly/v2ray-core "${UPGRADE_FLAG[@]}" ---to=/usr/local/bin -a "linux-64.zip" -a "^dgst"
-	[[ $OS = "Darwin" ]] && eget v2fly/v2ray-core "${UPGRADE_FLAG[@]}" ---to=/usr/local/bin -a "arm64-v8a.zip" -a "^dgst"
+	#[[ $OS = "Linux" ]] && eget v2fly/v2ray-core "${UPGRADE_FLAG[@]}" ---to=/usr/local/bin -a "linux-64.zip" -a "^dgst"
+	#[[ $OS = "Darwin" ]] && eget v2fly/v2ray-core "${UPGRADE_FLAG[@]}" ---to=/usr/local/bin -a "arm64-v8a.zip" -a "^dgst"
 	
 	eget SamuNatsu/mihomosh "${UPGRADE_FLAG[@]}" ---to=/usr/local/bin -a gz
 
