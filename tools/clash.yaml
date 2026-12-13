@@ -6,7 +6,15 @@ profile:
 dns:
   use-system-hosts: false
 
-prepend:
+# NOTE: the key is `prepend-rules` (not `prepend`). With a bare `prepend:` key
+# Clash Verge copies it verbatim into the generated config as an unknown
+# top-level key, mihomo ignores it, and NONE of these rules reach the core.
+prepend-rules:
+  # NetBird's control plane must not depend on a subscription node being
+  # healthy. 213.163.201.31 serves BOTH api.netbird.io and signal.netbird.io
+  # and is directly reachable from here (200 ms, 0% loss, no proxy).
+  - 'DOMAIN-SUFFIX,netbird.io,DIRECT'
+  - 'IP-CIDR,213.163.201.31/32,DIRECT,no-resolve'
   - 'IP-CIDR,100.112.0.0/16,DIRECT'
   - 'IP-CIDR6,fd00:1:1::0/64,DIRECT'
   - 'IP-CIDR6,fd00::0/64,DIRECT'
