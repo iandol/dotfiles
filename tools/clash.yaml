@@ -1,9 +1,10 @@
 # Profile Enhancement Merge Template for Clash Verge
-
+ipv6: true
 profile:
   store-selected: true
 
 dns:
+  ipv6: true
   use-system-hosts: false
 
 # NOTE: the key is `prepend-rules` (not `prepend`). With a bare `prepend:` key
@@ -13,12 +14,14 @@ prepend-rules:
   # NetBird's control plane must not depend on a subscription node being
   # healthy. 213.163.201.31 serves BOTH api.netbird.io and signal.netbird.io
   # and is directly reachable from here (200 ms, 0% loss, no proxy).
-  - 'DOMAIN-SUFFIX,netbird.io,DIRECT'
   - 'IP-CIDR,213.163.201.31/32,DIRECT,no-resolve'
   - 'IP-CIDR,100.112.0.0/16,DIRECT'
   - 'IP-CIDR6,fd00:1:1::0/64,DIRECT'
   - 'IP-CIDR6,fd00::0/64,DIRECT'
-  - 'DOMAIN-SUFFIX,bigmodel.cn,DIRECT'
+  - 'IP-CIDR6,2408::/16,DIRECT'
+  - 'IP-CIDR6,2409::/16,DIRECT'
+  - 'IP-CIDR6,240e::/16,DIRECT'
+  - 'DOMAIN-SUFFIX,netbird.io,DIRECT'
   - 'DOMAIN-SUFFIX,z.ai,DIRECT'
   - 'DOMAIN-SUFFIX,smoot.apple.com,🔰 节点选择'
   - 'DOMAIN-SUFFIX,apple-relay.apple.com,🔰 节点选择'

@@ -704,7 +704,7 @@
 		     Uses the dotfiles wallpaper when it exists, black otherwise. -->
     <keybind key="C-W-S-l">
       <action name="Execute">
-        <command>sh -c 'img="$HOME/.dotfiles/terminals/nord.png"; if [ -r "$img" ]; then exec i3lock -c 000000 -i "$img"; else exec i3lock -c 000000; fi'</command>
+        <command>sh -c 'img="$HOME/.dotfiles/terminals/nord-login.png"; if [ -r "$img" ]; then exec i3lock -c 000000 -i "$img"; else exec i3lock -c 000000; fi'</command>
       </action>
     </keybind>
     <!-- ================ Screenshots ================ -->

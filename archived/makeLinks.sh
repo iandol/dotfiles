@@ -115,5 +115,13 @@ mkdir -pv "$XDG_CONFIG_HOME/yazi"
 ln -sfv "$CONFIGS/tools/yazi.toml" "$XDG_CONFIG_HOME/yazi"
 
 # carapace setup
+# Link only files that are real carapace *specs*. A blanket `completions/*`
+# glob also links bridges.yaml (belongs at ~/.config/carapace/bridges.yaml)
+# and, historically, the rotz `dot.yaml` link manifest — and carapace aborts
+# spec loading for the whole run if any file in specs/ is unreadable, which
+# silently kills every completion.
 mkdir -pv "$XDG_CONFIG_HOME/carapace/specs"
-ln -sfv "$DF/completions/"* "$XDG_CONFIG_HOME/carapace/specs"
+for spec in pandocomatic.yaml scrivomatic.yaml x.yaml; do
+	ln -sfv "$DF/completions/$spec" "$XDG_CONFIG_HOME/carapace/specs/$spec"
+done
+ln -sfv "$DF/completions/bridges.yaml" "$XDG_CONFIG_HOME/carapace/bridges.yaml"
