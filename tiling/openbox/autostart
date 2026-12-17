@@ -67,6 +67,14 @@ elif command -v polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
 	polkit-gnome-authentication-agent-1 &
 fi
 
+# --- SNI -> XEmbed tray bridge -----------------------------------------------
+# polybar's internal/tray uses XEmbed only, so StatusNotifierItem apps such
+# as Clash Verge 2.6+ need snixembed to bridge their icons into it. --fork
+# returns once the D-Bus watcher is ready for clients.
+if command -v snixembed >/dev/null 2>&1; then
+	snixembed --fork
+fi
+
 # --- Panel: workspaces, window title, system tray ----------------------------
 # polybar owns the tray (`internal/tray`), so nm-applet/blueman icons appear
 # here. launch.sh kills any previous instance first, which makes it safe to

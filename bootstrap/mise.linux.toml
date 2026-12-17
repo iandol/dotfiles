@@ -16,6 +16,9 @@
 "~/bin/installV2RAYA.sh" = "~/.dotfiles/bin/installV2RAYA.sh"
 "~/bin/snapcache.sh" = "~/.dotfiles/bin/snapcache.sh"
 "~/.config/LibreOffice/4/user/Scripts/python/FitImagesToPageWidth.py" = "~/.dotfiles/bin/FitImagesToPageWidth.py"
+# snixembed bridges StatusNotifierItem apps (Clash Verge 2.6+) into the
+# XEmbed-only system trays of i3bar and polybar.
+"~/bin/snixembed" = "~/.dotfiles/bin/snixembed"
 
 # --- window managers --------------------------------------------------------
 "~/.config/i3/config" = "~/.dotfiles/tiling/i3config"
@@ -95,6 +98,9 @@
 "apt:lxappearance" = "latest"
 "apt:picom" = "latest"
 "apt:polybar" = "latest"
+# Runtime dependency of the committed bin/snixembed tray bridge (GTK3 is
+# already pulled in by the other desktop packages).
+"apt:libdbusmenu-gtk3-4" = "latest"
 "apt:dunst" = "latest"
 "apt:lxpolkit" = "latest"
 "apt:python3-xdg" = "latest"

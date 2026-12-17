@@ -15,6 +15,10 @@ font pango:Alegreya Sans Italic 13
 # do we use polybar instead of i3bar?
 #exec_always --no-startup-id $HOME/.config/polybar/launch.sh
 
+# snixembed bridges StatusNotifierItem apps (e.g. Clash Verge 2.6+) into
+# i3bar's XEmbed-only tray. --fork returns once the D-Bus watcher is ready.
+exec --no-startup-id ~/.dotfiles/bin/snixembed --fork
+
 # Start XDG autostart .desktop files using dex. See also
 # https://wiki.archlinux.org/index.php/XDG_Autostart
 exec --no-startup-id dex --autostart --environment i3
