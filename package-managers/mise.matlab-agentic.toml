@@ -7,7 +7,7 @@
 #  MCP binary and 22 skills on every machine, MATLAB or not)
 #
 #   tool   github:matlab/matlab-mcp-server 0.17.0 -> ~/.local/share/mise/shims/matlab-mcp-server
-#   skills 22 skills of MATK-2026.12.a            -> ~/.agents/skills/matlab/<skill> (symlinks)
+#   skills 22 skills of MATK-2026.12.b            -> ~/.agents/skills/matlab/<skill> (symlinks)
 #
 # ~/.agents/skills is the one root both agents read: OpenCode scans it natively
 # (global, vendor-neutral) and Hermes sees it via `skills.external_dirs` in
@@ -36,109 +36,109 @@ prune = true
 [skills.matlab-create-live-script]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-core/matlab-create-live-script"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-debug-code]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-core/matlab-debug-code"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-install-products]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-core/matlab-install-products"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-list-products]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-core/matlab-list-products"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-read-documentation]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-core/matlab-read-documentation"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-review-code]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-core/matlab-review-code"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-validate-function-arguments]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-programming/matlab-validate-function-arguments"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-configure-toml-project]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-configure-toml-project"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-instrument-opentelemetry-tracing]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-instrument-opentelemetry-tracing"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-modernize-code]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-modernize-code"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-optimize-memory]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-optimize-memory"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-optimize-performance]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-optimize-performance"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-package-toolbox]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-package-toolbox"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-run-tests]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-run-tests"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-use-package-manager]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-use-package-manager"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-write-help]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-write-help"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-write-performance-tests]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-write-performance-tests"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-write-tests]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-software-development/matlab-write-tests"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-analyze-data]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-data-import-and-analysis/matlab-analyze-data"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-choose-big-data-solution]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-data-import-and-analysis/matlab-choose-big-data-solution"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-import-export-data]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-data-import-and-analysis/matlab-import-export-data"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
 
 [skills.matlab-secure-credentials]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-data-import-and-analysis/matlab-secure-credentials"
-ref = "MATK-2026.12.a"
+ref = "MATK-2026.12.b"
