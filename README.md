@@ -1,6 +1,8 @@
 # Dot Files
 
-> The main repository is: [codeberg.org/iandol/dotfiles](https://codeberg.org/iandol/dotfiles)
+> [!TIP]
+> The main repository is: [codeberg.org/iandol/dotfiles](https://codeberg.org/iandol/dotfiles) -- other repo clones may be a few commits behind...
+
 
 ## Bootstrap a new machine
 
@@ -9,9 +11,9 @@ git clone https://codeberg.org/iandol/dotfiles.git ~/.dotfiles
 ~/.dotfiles/bootstrap.sh
 ```
 
-That is the whole setup. It works on **macOS, Ubuntu, Raspberry Pi OS and WSL**.
-The script installs mise and Homebrew, then `mise bootstrap` does the rest:
-system packages, dotfile links (shell configs included), zsh as login shell,
+My dotfiles work on **macOS, Ubuntu, Raspberry Pi OS and WSL**.
+The script installs `mise`, then `mise bootstrap` does the rest:
+system packages, Homebrew, dotfile links (shell configs included), `zsh` as login shell,
 tools, and the post-setup steps in `bootstrap/post.sh`.
 
 Useful flags:
@@ -67,3 +69,13 @@ My preferred terminal is [Kitty](https://sw.kovidgoyal.net/kitty/overview/): man
 * [`dua`](https://github.com/byfd/dua) to `du`.
 * [`jq`](https://stedolan.github.io/jq/) and [yq](https://github.com/mikefarah/yq) to json/yaml.
 * [`pandoc`](https://github.com/jgm/pandoc), [`typst`](https://github.com/typst/typst) or [`quarto`](https://quarto.org) for academic writing.
+
+## Window Managers
+
+I also love to use tiling window managers for both my macOS and Linux desktops. For macOS I use Aerospace and it still remains the best TWM for macOS, though Rift, OmniWM & Spaceman are possible alternatives. On Linux I use `i3` as I need X11 compatibility, though keep `sway` and `openbox` (not strictly tiling, but helps other login users confused by `i3`) as alternatives. My key mapping is largely standardised between macOS and Linux. Sketchybar provides the bar for Aerospace and i3bar / polybar for `i3`.
+
+* https://github.com/nikitabobko/AeroSpace + https://github.com/FelixKratz/SketchyBar
+* https://github.com/acsandmann/rift
+* https://github.com/OmniNull/OmniWM
+* https://github.com/anomalyco/spaceman
+* https://github.com/i3/i3

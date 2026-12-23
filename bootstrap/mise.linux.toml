@@ -56,6 +56,7 @@
 
 # --- clash-verge ------------------------------------------------------------
 "~/.local/share/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "~/.dotfiles/tools/clash.yaml"
+"~/.local/share/io.github.clash-verge-rev.clash-verge-rev/profiles/Script.js" = "~/.dotfiles/tools/clash-script.js"
 
 # -----------------------------------------------------------------------------
 # apt packages shared by Ubuntu and Raspberry Pi OS — replaces apt_install()

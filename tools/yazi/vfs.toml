@@ -5,7 +5,7 @@ port     = 2222
 key_file = "~/.ssh/iansync"
 
 [sftp.cog5]
-host     = "cog5.cloud.lab"
+host     = "cog5-ws.cloud.lab"
 user     = "cog5"
 port     = 2222
 key_file = "~/.ssh/iansync"

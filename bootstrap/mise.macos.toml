@@ -37,6 +37,7 @@
 
 # --- clash-verge ------------------------------------------------------------
 "~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/profiles/Merge.yaml" = "~/.dotfiles/tools/clash.yaml"
+"~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/profiles/Script.js" = "~/.dotfiles/tools/clash-script.js"
 
 # -----------------------------------------------------------------------------
 # Bootstrap — macOS

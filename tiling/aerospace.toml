@@ -241,8 +241,9 @@ on-window-detected = [
 	alt-enter = 'exec-and-forget kitty --single-instance -d ~'
 
 	# spacelist 
-	alt-shift-enter = 'exec-and-forget kitten quick-access-terminal -o lines=35 -- spacelist'
-	
+	alt-shift-rightSquareBracket = 'exec-and-forget kitten quick-access-terminal -o lines=35 -- spacelist'
+	alt-shift-enter = 'exec-and-forget kitten quick-access-terminal -o lines=25 -- yazi ~'
+
 	# See: https://nikitabobko.github.io/AeroSpace/commands#workspace-back-and-forth
 	alt-tab = 'workspace-back-and-forth'
 	# See: https://nikitabobko.github.io/AeroSpace/commands#move-workspace-to-monitor

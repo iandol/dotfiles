@@ -27,7 +27,7 @@ Host cog-WS1
 	#!! GroupLabels admin
 	#!! EnableOSC52 yes
 Host cog5
-	HostName cog5.cloud.lab
+	HostName cog5-ws.cloud.lab
 	Port 2222
 	User cog5
 	IdentityFile ~/.ssh/iansync

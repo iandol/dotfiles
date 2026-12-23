@@ -4,7 +4,8 @@
 # Defaults: FunASR zh→en with the MLX translation backend. Override with env:
 #   WLK_DIR  WLK_PORT  WLK_BACKEND  WLK_BACKEND_POLICY  WLK_LANGUAGE
 #   WLK_TARGET_LANGUAGE  WLK_TRANSLATION_BACKEND  WLK_PAUSE_SECONDS
-#   WLK_DIARIZATION (1/0, default 1)  WLK_MAX_SPEAKERS (optional)
+#   WLK_DIARIZATION (1/0, default 1)  WLK_DIARIZATION_BACKEND (mlx-sortformer)
+#   WLK_MAX_SPEAKERS (optional)
 #
 # Usage: wlk-live
 #   If a healthy WhisperLiveKit is already listening on the port, just open it.
@@ -20,6 +21,7 @@ WLK_TARGET_LANGUAGE=${WLK_TARGET_LANGUAGE:-en}
 WLK_TRANSLATION_BACKEND=${WLK_TRANSLATION_BACKEND:-mlx-llm-mt}
 WLK_PAUSE_SECONDS=${WLK_PAUSE_SECONDS:-1.2}
 WLK_DIARIZATION=${WLK_DIARIZATION:-1}
+WLK_DIARIZATION_BACKEND=${WLK_DIARIZATION_BACKEND:-mlx-sortformer}
 WLK_MAX_SPEAKERS=${WLK_MAX_SPEAKERS:-}
 URL="http://127.0.0.1:${WLK_PORT}"
 
@@ -60,7 +62,9 @@ if [ "${1:-}" = --serve ]; then
 		exit 1
 	}
 	# Name every needed extra: a partial `uv run --extra` prunes the others.
-	extras=(--extra funasr --extra translation --extra mlx-llm-mt --extra diarization-sortformer)
+	# GPU diarization on Apple Silicon via MLX; NeMo (diarization-sortformer)
+	# conflicts with it and runs CPU-only.
+	extras=(--extra funasr --extra translation --extra mlx-llm-mt --extra diarization-mlx-sortformer)
 	wlk_args=(wlk --backend "$WLK_BACKEND"
 		--backend-policy "$WLK_BACKEND_POLICY"
 		--language "$WLK_LANGUAGE"
@@ -69,7 +73,7 @@ if [ "${1:-}" = --serve ]; then
 		--pause-segmentation-seconds "$WLK_PAUSE_SECONDS"
 		--port "$WLK_PORT")
 	if [ "$WLK_DIARIZATION" != 0 ]; then
-		wlk_args+=(--diarization)
+		wlk_args+=(--diarization --diarization-backend "$WLK_DIARIZATION_BACKEND")
 	fi
 	if [ -n "$WLK_MAX_SPEAKERS" ]; then
 		wlk_args+=(--sortformer-max-speakers "$WLK_MAX_SPEAKERS")
