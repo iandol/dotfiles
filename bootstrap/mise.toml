@@ -62,6 +62,8 @@ exclude = ["/*"]
 "~/.agents/skills/firecrawl-research-index" = { source = "~/.dotfiles/ai/skills/firecrawl-research-index", mode = "symlink" }
 "~/.hermes/skills/firecrawl-research-index" = { source = "~/.dotfiles/ai/skills/firecrawl-research-index", mode = "symlink" }
 "~/.agents/skills/adhd" = { source = "~/.dotfiles/ai/skills/adhd", mode = "symlink" }
+"~/.agents/skills/elvish-config" = { source = "~/.dotfiles/ai/skills/elvish-config", mode = "symlink" }
+"~/.hermes/skills/devops/elvish-config" = { source = "~/.dotfiles/ai/skills/elvish-config", mode = "symlink" }
 "~/.config/opencode/agents/simple.md" = { source = "~/.dotfiles/ai/agents/simple.md", mode = "symlink" }
 "~/.config/opencode/agents/scipaper.md" = { source = "~/.dotfiles/ai/agents/scipaper.md", mode = "symlink" }
 
