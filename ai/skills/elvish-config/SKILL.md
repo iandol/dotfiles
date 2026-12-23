@@ -9,7 +9,7 @@ metadata:
   hermes:
     tags: [Elvish, Shell, Aliases, Functions, Startup, Performance, Dotfiles]
     category: devops
-    related_skills: [rotz-dotfiles, mise-tool-management]
+    related_skills: [mise-tool-management]
 ---
 
 # Elvish shell: config, functions, updaters and startup
@@ -23,7 +23,7 @@ Editing, extending, profiling or debugging the user's Elvish setup:
 - `~/.dotfiles/shells/aliases` — bash/zsh twin sourced by both shells.
 
 Sources live in `~/.dotfiles/shells/elvish/` and are linked to `~/.config/elvish/` by
-mise/rotz (see `rotz-dotfiles`, `mise-tool-management`). Edit the repo file, never the linked
+mise (see `mise-tool-management`). Edit the repo file, never the linked
 copy.
 
 - `aliases.elv` is sourced by the interactive rc. A prompt-callable helper needs both a
