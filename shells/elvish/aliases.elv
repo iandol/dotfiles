@@ -6,8 +6,8 @@
 use re; use str; use path; use file; use math; use epm; use platform; use md; use os; use flag
 use github.com/iandol/elvish-modules/cmds # my utility module
 fn msg { |@t| echo (styled "👉🏼 "$@t bold italic yellow) }
-fn header1 { |@t| echo (styled "\n\n   🌕===   "$@t"   ===🌕   " bold italic inverse magenta) }
-fn header2 { |@t| echo (styled "\n\n   🌗===   "$@t"   ===🌓   " bold italic inverse yellow) }
+fn header1 { |@t| echo (styled "\n\n   🌕᯾᯾᯾▶  "$@t"   ◀᯾᯾᯾🌕   " bold italic inverse red) }
+fn header2 { |@t| echo (styled "\n\n   🌗===   "$@t"   ===🌓   " bold italic inverse magenta) }
 msg "…loading command aliases…"
 
 #=================================================== - Abbreviations
@@ -625,7 +625,6 @@ fn update {
 	var @repos = (each {|x| if (cmds:is-path $x/.git) { put $x } } $ul)
 	var workers = 6
 	msg "…Updating "(count $repos)" git repos in parallel ("$workers" workers); each repo's report prints as soon as its pull finishes…"
-
 	# Repos are independent, so update them in parallel. peach streams each
 	# repo's report the moment that worker finishes; the single `each` stage is
 	# the only writer, so blocks print in completion order and never interleave.
@@ -641,8 +640,7 @@ fn update {
 			if (not $r[1]) { set issues = (+ $issues 1) }
 		}
 	}
-	msg "…Git update completed in "(printf "%.2f" $elapsed)" seconds ("(count $repos)" repos, "$issues" with issues)"
-
+	msg "===Summary";msg "…Git update completed in "(printf "%.2f" $elapsed)" seconds ("(count $repos)" repos, "$issues" with issues)"
 
 	cmds:if-external brew {
 		header2 "Updating BREW…"
