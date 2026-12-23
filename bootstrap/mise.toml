@@ -64,6 +64,14 @@ exclude = ["/*"]
 "~/.agents/skills/adhd" = { source = "~/.dotfiles/ai/skills/adhd", mode = "symlink" }
 "~/.agents/skills/elvish-config" = { source = "~/.dotfiles/ai/skills/elvish-config", mode = "symlink" }
 "~/.hermes/skills/devops/elvish-config" = { source = "~/.dotfiles/ai/skills/elvish-config", mode = "symlink" }
+"~/.agents/skills/opticka-class-development" = { source = "~/.dotfiles/ai/skills/opticka-class-development", mode = "symlink" }
+"~/.hermes/skills/opticka-class-development" = { source = "~/.dotfiles/ai/skills/opticka-class-development", mode = "symlink" }
+"~/.agents/skills/opticka-core-protocols" = { source = "~/.dotfiles/ai/skills/opticka-core-protocols", mode = "symlink" }
+"~/.hermes/skills/opticka-core-protocols" = { source = "~/.dotfiles/ai/skills/opticka-core-protocols", mode = "symlink" }
+"~/.agents/skills/opticka-eyetracking" = { source = "~/.dotfiles/ai/skills/opticka-eyetracking", mode = "symlink" }
+"~/.hermes/skills/opticka/opticka-eyetracking" = { source = "~/.dotfiles/ai/skills/opticka-eyetracking", mode = "symlink" }
+"~/.agents/skills/opticka-performance-profiling" = { source = "~/.dotfiles/ai/skills/opticka-performance-profiling", mode = "symlink" }
+"~/.hermes/skills/opticka-performance-profiling" = { source = "~/.dotfiles/ai/skills/opticka-performance-profiling", mode = "symlink" }
 "~/.config/opencode/agents/simple.md" = { source = "~/.dotfiles/ai/agents/simple.md", mode = "symlink" }
 "~/.config/opencode/agents/scipaper.md" = { source = "~/.dotfiles/ai/agents/scipaper.md", mode = "symlink" }
 
