@@ -149,6 +149,16 @@ would only be a config writer for those other agents.
   `~/.local/bin/matlab-mcp-server` otherwise runs while `mise which` still prints
   the new install path (seen on the mac: `mise which` said 0.17.0, `--version`
   said 0.16.2).
+- **Agent entries must point at the mise shim, not a copied binary.** `matlab-update`
+  only rewrites the mise bundle; if `mcp_servers.matlab.command` in `~/.hermes/config.yaml`
+  or the `matlab` server in `~/.config/opencode/opencode.json` names a copied
+  `~/.local/bin/matlab-mcp-server`, that copy stays frozen at whatever version was
+  downloaded (seen: v0.16.2 while mise was at 0.17.0 -> 0.18.0). Point both at
+  `~/.local/share/mise/shims/matlab-mcp-server` and move the stray copy out of `~/.local/bin`.
+  Hermes rejects direct file-tool edits to `config.yaml`; use
+  `hermes config set mcp_servers.matlab.command <path>` and read it back with
+  `hermes config get mcp_servers.matlab`. OpenCode v2 validates `mcp.servers.<name>`, and
+  `opencode debug config` confirms what it parsed even when `opencode mcp list` is silent.
 - **`hermes mcp test` counts tools, it does not call them** — a discovered tool can still
   fail. Probe one call (native-mcp `scripts/mcp_stdio_probe.py`) before reporting success;
   this is what separates a wiring fault from a missing MATLAB-side package.
