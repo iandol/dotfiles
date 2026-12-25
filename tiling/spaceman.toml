@@ -65,3 +65,5 @@ recent_focus = true
 float_follows_display = true
 menu_bar_icon_style = true
 activity = true
+window_overlay = true
+command_tab = true
