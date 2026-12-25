@@ -1,0 +1,621 @@
+# yaml-language-server: $schema=https://carapace.sh/schemas/command.json
+# AeroSpace-Alpha 2.5 CLI completions (JasonBates/AeroSpace-Alpha; forked from AeroSpace)
+# Upstream command docs: https://nikitabobko.github.io/AeroSpace/commands
+# Matches the installed AeroSpace-Alpha build:
+#   - includes Alpha-only commands center, focus-mode, launch-window
+#   - includes Alpha-only flags (--health/--trace, --independent, --floating-pixels,
+#     --tile-before-monitor, --when-visible) and events (window-closed, window-moved)
+#   - excludes exec-and-forget (config-only, not a CLI subcommand) and quit-server (removed)
+# Dynamic completion values are queried from the running `aerospace` CLI.
+name: aerospace
+description: AeroSpace tiling window manager CLI (macOS)
+flags:
+  -v, --version: Print version
+persistentflags:
+  -h, --help: Print help
+commands:
+  - name: balance-sizes
+    description: Balance sizes of all windows in the current workspace
+    flags:
+      --workspace=: Act on the specified workspace instead of the focused workspace
+    completion:
+      flag:
+        workspace: ["$(aerospace list-workspaces --all)"]
+  - name: center
+    description: Centre the focused floating window on its monitor
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+    completion:
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: close
+    description: Close the focused window
+    flags:
+      --quit-if-last-window: Quit the app instead of closing if it is the last window of the app
+      --window-id=: Act on the specified window instead of the focused window
+    completion:
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: close-all-windows-but-current
+    description: On the focused workspace, close all windows but current
+    flags:
+      --quit-if-last-window: Quit the apps instead of closing them if it is their last window
+  - name: config
+    description: Query AeroSpace config options
+    flags:
+      --get=: Get the value for a given key (inspect keys with --major-keys or --all-keys)
+      --json: Print result in JSON format
+      --keys: Print keys of the complicated object (map or array)
+      --major-keys: Print major keys
+      --all-keys: Print all available keys recursively
+      --config-path: Print absolute path to the loaded config
+    exclusiveflags:
+      - [get, major-keys, all-keys, config-path]
+    completion:
+      flag:
+        get: ["$(aerospace config --all-keys)"]
+  - name: debug-windows
+    description: Inspect local window activity or record Accessibility information for a bug report
+    flags:
+      --window-id=: Print debug information of the specified window right away
+      --health: Print JSON refresh counters since the server launched
+      --trace=: Trace recent window events (start|show|stop|clear)
+    completion:
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+        trace: ["start", "show", "stop", "clear"]
+  - name: echo
+    description: Print arguments and interpolation variables to stdout
+    flags:
+      --stderr: Print to stderr instead of stdout
+      --window-id=: Act on the specified window instead of the focused window
+    completion:
+      dashany:
+        - "%{window-id}\twindow ID"
+        - "%{window-native-id}\tmacOS native window ID"
+        - "%{window-id-native}\tmacOS native window ID (alias)"
+        - "%{window-title}\twindow title"
+        - "%{window-is-fullscreen}\tis fullscreen"
+        - "%{window-layout}\tparent container layout (alias)"
+        - "%{window-parent-container-layout}\tparent container layout"
+        - "%{app-bundle-id}\tapplication bundle ID"
+        - "%{app-name}\tapplication name"
+        - "%{app-pid}\tapplication PID"
+        - "%{app-exec-path}\tapplication executable path"
+        - "%{app-bundle-path}\tapplication bundle path"
+        - "%{workspace}\tworkspace name"
+        - "%{workspace-is-focused}\tworkspace has focus"
+        - "%{workspace-is-visible}\tworkspace is visible"
+        - "%{workspace-root-container-layout}\tworkspace root container layout"
+        - "%{monitor-id}\t1-based monitor index"
+        - "%{monitor-appkit-nsscreen-screens-id}\tNSScreen.screens index"
+        - "%{monitor-name}\tmonitor name"
+        - "%{monitor-is-main}\tis main monitor"
+        - "%{right-padding}\tcolumn padding"
+        - "%{newline}\tnewline"
+        - "%{tab}\ttab"
+        - "$nospace(})"
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: enable
+    description: Temporarily disable window management
+    flags:
+      --fail-if-noop: Exit with non-zero exit code if already in the requested mode
+    completion:
+      positional:
+        - ["toggle", "on", "off"]
+  - name: eval
+    description: Send multiple commands to AeroSpace at once
+    flags:
+      --stdin: Capture CLI stdin and forward it to the shell expression
+  - name: "false"
+    description: Return false value
+  - name: flatten-workspace-tree
+    description: Flatten the tree of the focused workspace
+    flags:
+      --workspace=: Act on the specified workspace instead of the focused workspace
+    completion:
+      flag:
+        workspace: ["$(aerospace list-workspaces --all)"]
+  - name: focus
+    description: Set focus to a window
+    flags:
+      --ignore-floating: Do not perceive floating windows as part of the tree
+      --wrap-around: Alias for --boundaries-action wrap-around-the-workspace
+      --boundaries=: Defines focus boundaries (workspace|all-monitors-outer-frame)
+      --boundaries-action=: Behavior when requested to cross the boundary (stop|fail|wrap-around-the-workspace|wrap-around-all-monitors)
+      --fail-if-fullscreen: Exit with non-zero code if the target window is fullscreen
+      --fail-if-macos-native-fullscreen: Exit with non-zero code if the target window is in macOS native fullscreen
+      --window-id=: Focus the window with specified window-id
+      --dfs-index=: Focus window by its 0-based depth-first search index
+    exclusiveflags:
+      - [wrap-around, boundaries]
+      - [wrap-around, boundaries-action]
+    completion:
+      positional:
+        - ["left", "down", "up", "right", "dfs-next", "dfs-prev"]
+      flag:
+        boundaries: ["workspace", "all-monitors-outer-frame"]
+        boundaries-action: ["stop", "fail", "wrap-around-the-workspace", "wrap-around-all-monitors"]
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+        dfs-index: ["$(aerospace list-windows --workspace focused --format '%{window-id}' | awk '{n++} END {for(i=0;i<n;++i) print i}')"]
+  - name: focus-back-and-forth
+    description: Switch between the current and previously focused elements back and forth
+  - name: focus-mode
+    description: Toggle a centred focused window over a dimmed desktop
+    flags:
+      --stay-on-monitor: Keep the window on its workspace's monitor
+  - name: focus-monitor
+    description: Focus monitor by relative direction, by order, or by pattern
+    flags:
+      --wrap-around: Make it possible to wrap around focus
+    completion:
+      positional:
+        - ["left", "down", "up", "right", "next", "prev", "$(aerospace list-monitors --format '%{monitor-name}')", "$(aerospace list-monitors --format '%{monitor-id}')", "main\tmain monitor", "secondary\tsecondary monitor"]
+      positionalany:
+        - "$(aerospace list-monitors --format '%{monitor-name}')"
+        - "$(aerospace list-monitors --format '%{monitor-id}')"
+        - "main\tmain monitor"
+        - "secondary\tsecondary monitor"
+      dash:
+        - ["left", "down", "up", "right", "next", "prev", "$(aerospace list-monitors --format '%{monitor-name}')", "$(aerospace list-monitors --format '%{monitor-id}')", "main\tmain monitor", "secondary\tsecondary monitor"]
+      dashany:
+        - "$(aerospace list-monitors --format '%{monitor-name}')"
+        - "$(aerospace list-monitors --format '%{monitor-id}')"
+        - "main\tmain monitor"
+        - "secondary\tsecondary monitor"
+  - name: fullscreen
+    description: Toggle the fullscreen mode for the focused window
+    flags:
+      --no-outer-gaps: Remove the outer gaps when in fullscreen mode
+      --fail-if-noop: Exit with non-zero exit code if already fullscreen or already not fullscreen
+      --window-id=: Act on the specified window instead of the focused window
+    completion:
+      positional:
+        - ["on", "off"]
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: join-with
+    description: Put the focused window and the nearest node in the specified direction under a common parent container
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+    completion:
+      positional:
+        - ["left", "down", "up", "right"]
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: launch-window
+    description: Choose the initial workspace for a window created by an external adapter
+    flags:
+      --app-bundle-id=!: Target application bundle identifier
+      --workspace=: Literal destination workspace name
+      --timeout=: Positive deadline in seconds, at most 120 (default 10)
+    completion:
+      positional:
+        - ["$files"]
+      positionalany: ["$files"]
+      dash:
+        - ["$files"]
+      dashany: ["$files"]
+      flag:
+        app-bundle-id: ["$(aerospace list-apps --format '%{app-bundle-id}%{tab}%{app-name}')"]
+        workspace: ["$(aerospace list-workspaces --all)"]
+        timeout:
+            - "5"
+            - "10"
+            - "30"
+            - "60"
+            - "120"
+  - name: layout
+    description: Change layout of the focused node to the given layout
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+      --workspace=: Act on the specified workspace instead of the focused workspace
+      --root: Instead of the focused window, change the layout of the workspace tiling root node
+      --fail-if-noop: Exit with non-zero code if already in the requested layout
+      --for-next-detected-window: Schedule the layout change for the next detected window (tiling|floating)
+    completion:
+      positionalany:
+        - "h_tiles"
+        - "v_tiles"
+        - "h_accordion"
+        - "v_accordion"
+        - "tiles"
+        - "accordion"
+        - "horizontal"
+        - "vertical"
+        - "tiling"
+        - "floating"
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+        workspace: ["$(aerospace list-workspaces --all)"]
+  - name: list-apps
+    description: Print the list of running applications that appears in the Dock and may have a user interface
+    flags:
+      --macos-native-hidden: Filter results to only print hidden applications (append 'no' to invert)
+      --format=: Specify output format
+      --count: Output only the number of apps
+      --json: Output in JSON format
+    exclusiveflags:
+      - [count, format]
+      - [count, json]
+    completion:
+      flag:
+        format:
+            - "%{app-bundle-id}\tapplication bundle ID"
+            - "%{app-name}\tapplication name"
+            - "%{app-pid}\tapplication PID"
+            - "%{app-exec-path}\tapplication executable path"
+            - "%{app-bundle-path}\tapplication bundle path"
+            - "%{right-padding}\tcolumn padding"
+            - "%{newline}\tnewline"
+            - "%{tab}\ttab"
+            - "$nospace(})"
+  - name: list-exec-env-vars
+    description: List environment variables that exec-* commands and callbacks are run with
+  - name: list-modes
+    description: Print a list of modes currently specified in the configuration
+    flags:
+      --current: Only print the currently active mode
+      --count: Output only the number of modes
+      --json: Output in JSON format
+    exclusiveflags:
+      - [count, current]
+      - [count, json]
+  - name: list-monitors
+    description: Print monitors that satisfy conditions
+    flags:
+      --focused: Filter results to only print the focused monitor (append 'no' to invert)
+      --mouse: Filter results to only print the monitor with the mouse (append 'no' to invert)
+      --format=: Specify output format
+      --count: Output only the number of monitors
+      --json: Output in JSON format
+    exclusiveflags:
+      - [count, format]
+      - [count, json]
+    completion:
+      flag:
+        format:
+            - "%{monitor-id}\t1-based monitor index"
+            - "%{monitor-appkit-nsscreen-screens-id}\tNSScreen.screens index"
+            - "%{monitor-name}\tmonitor name"
+            - "%{monitor-is-main}\tis main monitor"
+            - "%{right-padding}\tcolumn padding"
+            - "%{newline}\tnewline"
+            - "%{tab}\ttab"
+            - "$nospace(})"
+  - name: list-windows
+    description: Print windows that satisfy conditions
+    flags:
+      --all: Alias for --monitor all (all monitors)
+      --focused: Print the focused window
+      --workspace=: {description: "Filter by workspace name (space-separated list; special: focused, visible)", nargs: -1}
+      --monitor=: {description: "Filter by monitor ID (space-separated list; special: all, mouse, focused)", nargs: -1}
+      --pid=: Filter results by application PID
+      --app-bundle-id=: Filter results by application bundle ID
+      --app-id=&: Deprecated alias for --app-bundle-id
+      --format=: Specify output format
+      --count: Output only the number of windows
+      --json: Output in JSON format
+    exclusiveflags:
+      - [count, format]
+      - [count, json]
+    completion:
+      flag:
+        workspace: ["$(aerospace list-workspaces --all)", "focused\tfocused workspace", "visible\tvisible workspaces"]
+        monitor:
+            - "$(aerospace list-monitors --format '%{monitor-id}%{tab}%{monitor-name}')"
+            - "all\tall monitors"
+            - "mouse\tmonitor with the mouse"
+            - "focused\tfocused monitor"
+        pid: ["$(aerospace list-apps --format '%{app-pid}%{tab}%{app-name}')"]
+        app-bundle-id: ["$(aerospace list-apps --format '%{app-bundle-id}%{tab}%{app-name}')"]
+        app-id: ["$(aerospace list-apps --format '%{app-bundle-id}%{tab}%{app-name}')"]
+        format:
+            - "%{window-id}\twindow ID"
+            - "%{window-native-id}\tmacOS native window ID"
+            - "%{window-id-native}\tmacOS native window ID (alias)"
+            - "%{window-title}\twindow title"
+            - "%{window-is-fullscreen}\tis fullscreen"
+            - "%{window-layout}\tparent container layout (alias)"
+            - "%{window-parent-container-layout}\tparent container layout"
+            - "%{app-bundle-id}\tapplication bundle ID"
+            - "%{app-name}\tapplication name"
+            - "%{app-pid}\tapplication PID"
+            - "%{app-exec-path}\tapplication executable path"
+            - "%{app-bundle-path}\tapplication bundle path"
+            - "%{workspace}\tworkspace name"
+            - "%{workspace-is-focused}\tworkspace has focus"
+            - "%{workspace-is-visible}\tworkspace is visible"
+            - "%{workspace-root-container-layout}\tworkspace root container layout"
+            - "%{monitor-id}\t1-based monitor index"
+            - "%{monitor-appkit-nsscreen-screens-id}\tNSScreen.screens index"
+            - "%{monitor-name}\tmonitor name"
+            - "%{monitor-is-main}\tis main monitor"
+            - "%{right-padding}\tcolumn padding"
+            - "%{newline}\tnewline"
+            - "%{tab}\ttab"
+            - "$nospace(})"
+  - name: list-workspaces
+    description: Print workspaces that satisfy conditions
+    flags:
+      --format=: Specify output format
+      --all: Alias for --monitor all (all monitors)
+      --focused: An alias for --monitor focused --visible
+      --monitor=: {description: "Filter by monitor ID (space-separated list; special: all, mouse, focused)", nargs: -1}
+      --visible: Filter results to only print currently visible workspaces (append 'no' to invert)
+      --empty: Filter results to only print empty workspaces (append 'no' to invert)
+      --count: Output only the number of workspaces
+      --json: Output in JSON format
+    exclusiveflags:
+      - [count, format]
+      - [count, json]
+    completion:
+      flag:
+        format:
+            - "%{workspace}\tworkspace name"
+            - "%{workspace-is-focused}\tworkspace has focus"
+            - "%{workspace-is-visible}\tworkspace is visible"
+            - "%{workspace-root-container-layout}\tworkspace root container layout"
+            - "%{monitor-id}\t1-based monitor index"
+            - "%{monitor-appkit-nsscreen-screens-id}\tNSScreen.screens index"
+            - "%{monitor-name}\tmonitor name"
+            - "%{monitor-is-main}\tis main monitor"
+            - "%{right-padding}\tcolumn padding"
+            - "%{newline}\tnewline"
+            - "%{tab}\ttab"
+            - "$nospace(})"
+        monitor:
+            - "$(aerospace list-monitors --format '%{monitor-id}%{tab}%{monitor-name}')"
+            - "all\tall monitors"
+            - "mouse\tmonitor with the mouse"
+            - "focused\tfocused monitor"
+  - name: macos-native-fullscreen
+    description: Toggle macOS fullscreen for the focused window
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+      --fail-if-noop: Exit with non-zero exit code if already fullscreen or already not fullscreen
+    completion:
+      positional:
+        - ["on", "off"]
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: macos-native-minimize
+    description: Minimize focused window
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+    completion:
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: mode
+    description: Activate the specified binding mode
+    completion:
+      positional:
+        - ["$(aerospace list-modes)"]
+      dash:
+        - ["$(aerospace list-modes)"]
+  - name: move
+    aliases: [move-through]
+    description: Move the focused window in the given direction
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+      --boundaries=: Defines move boundaries (workspace|all-monitors-outer-frame)
+      --boundaries-action=: Behavior when requested to move across the boundary (stop|fail|create-implicit-container|wrap-around-all-monitors)
+      --fail-if-fullscreen: Exit with non-zero code if the target window is fullscreen
+      --fail-if-macos-native-fullscreen: Exit with non-zero code if the target window is in macOS native fullscreen
+      --floating-pixels=: Move a floating window in the given direction by this many pixels
+      --tile-before-monitor: Tile along the requested axis before moving to the neighboring monitor
+    completion:
+      positional:
+        - ["left", "down", "up", "right"]
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+        boundaries: ["workspace", "all-monitors-outer-frame"]
+        boundaries-action: ["stop", "fail", "create-implicit-container", "wrap-around-all-monitors"]
+  - name: move-mouse
+    description: Move mouse to the requested position
+    flags:
+      --fail-if-noop: Exit with non-zero exit code if mouse is already at the requested position
+    completion:
+      positional:
+        - ["monitor-lazy-center", "monitor-force-center", "window-lazy-center", "window-force-center"]
+  - name: move-node-to-monitor
+    description: Move window to monitor targeted by relative direction, by order, or by pattern
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+      --focus-follows-window: Make sure that the window in question receives focus after moving
+      --wrap-around: Make it possible to wrap around the movement
+      --fail-if-noop: Exit with non-zero code if the window already belongs to the target monitor
+    completion:
+      positional:
+        - ["left", "down", "up", "right", "next", "prev", "$(aerospace list-monitors --format '%{monitor-name}')", "$(aerospace list-monitors --format '%{monitor-id}')", "main\tmain monitor", "secondary\tsecondary monitor"]
+      positionalany:
+        - "$(aerospace list-monitors --format '%{monitor-name}')"
+        - "$(aerospace list-monitors --format '%{monitor-id}')"
+        - "main\tmain monitor"
+        - "secondary\tsecondary monitor"
+      dash:
+        - ["left", "down", "up", "right", "next", "prev", "$(aerospace list-monitors --format '%{monitor-name}')", "$(aerospace list-monitors --format '%{monitor-id}')", "main\tmain monitor", "secondary\tsecondary monitor"]
+      dashany:
+        - "$(aerospace list-monitors --format '%{monitor-name}')"
+        - "$(aerospace list-monitors --format '%{monitor-id}')"
+        - "main\tmain monitor"
+        - "secondary\tsecondary monitor"
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: move-node-to-workspace
+    description: Move the focused window to the specified workspace
+    flags:
+      --focus-follows-window: Make sure that the window in question receives focus after moving
+      --wrap-around: Make it possible to jump between first and last workspaces using (next|prev)
+      --fail-if-noop: Exit with non-zero code if the window is already on the target workspace
+      --window-id=: Act on the specified window instead of the focused window
+      --stdin: Read the list of workspaces from stdin
+      --no-stdin: Ignore the list of workspaces from stdin, even if provided
+    exclusiveflags:
+      - [stdin, no-stdin]
+    completion:
+      positional:
+        - ["next", "prev", "$(aerospace list-workspaces --all)"]
+      dash:
+        - ["next", "prev", "$(aerospace list-workspaces --all)"]
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: move-workspace-to-monitor
+    description: Move workspace to monitor targeted by relative direction, by order, or by pattern
+    flags:
+      --workspace=: Act on the specified workspace instead of the focused workspace
+      --wrap-around: Allow to move workspace between first and last monitors
+    completion:
+      positional:
+        - ["left", "down", "up", "right", "next", "prev", "$(aerospace list-monitors --format '%{monitor-name}')", "$(aerospace list-monitors --format '%{monitor-id}')", "main\tmain monitor", "secondary\tsecondary monitor"]
+      positionalany:
+        - "$(aerospace list-monitors --format '%{monitor-name}')"
+        - "$(aerospace list-monitors --format '%{monitor-id}')"
+        - "main\tmain monitor"
+        - "secondary\tsecondary monitor"
+      dash:
+        - ["left", "down", "up", "right", "next", "prev", "$(aerospace list-monitors --format '%{monitor-name}')", "$(aerospace list-monitors --format '%{monitor-id}')", "main\tmain monitor", "secondary\tsecondary monitor"]
+      dashany:
+        - "$(aerospace list-monitors --format '%{monitor-name}')"
+        - "$(aerospace list-monitors --format '%{monitor-id}')"
+        - "main\tmain monitor"
+        - "secondary\tsecondary monitor"
+      flag:
+        workspace: ["$(aerospace list-workspaces --all)"]
+  - name: reload-config
+    description: Reload currently active config
+    flags:
+      --no-gui: Do not open GUI to show errors; only use stdout to report errors
+      --dry-run: Validate the config and show errors but do not reload the config
+      --warnings-as-errors: Treat warnings as errors
+  - name: resize
+    description: Resize the focused window
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+      --independent: Change width without taking it from or giving it to neighbouring windows
+    completion:
+      positional:
+        - ["smart", "smart-opposite", "width", "height"]
+        - ["+10", "+20", "+50", "+100", "+200", "-10", "-20", "-50", "-100", "-200", "10", "20", "50", "100", "200"]
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: run-callback
+    description: Run AeroSpace config callbacks on demand
+    flags:
+      --for-every-window: Run on-window-detected callbacks for every window
+      --window-id=: Act on the specified window instead of the focused window
+    exclusiveflags:
+      - [for-every-window, window-id]
+    completion:
+      positional:
+        - ["on-window-detected", "on-focus-changed", "on-focused-monitor-changed"]
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: split
+    description: Split focused window
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+    completion:
+      positional:
+        - ["horizontal", "vertical", "opposite"]
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: subscribe
+    description: Subscribe to AeroSpace events and receive notifications via socket
+    flags:
+      --all: Subscribe to all event types
+      --no-send-initial: Do not send the initial state on connect
+    completion:
+      positional:
+        - ["focus-changed\twindow focus changed", "focused-monitor-changed\tfocused monitor changed", "focused-workspace-changed\tfocused workspace changed", "mode-changed\tbinding mode changed", "window-detected\tnew window detected", "window-closed\twindow closed", "window-moved\twindow moved to another workspace", "binding-triggered\tkeyboard binding triggered"]
+      positionalany:
+        - "focus-changed\twindow focus changed"
+        - "focused-monitor-changed\tfocused monitor changed"
+        - "focused-workspace-changed\tfocused workspace changed"
+        - "mode-changed\tbinding mode changed"
+        - "window-detected\tnew window detected"
+        - "window-closed\twindow closed"
+        - "window-moved\twindow moved to another workspace"
+        - "binding-triggered\tkeyboard binding triggered"
+  - name: summon-workspace
+    description: Move the requested workspace to the focused monitor
+    flags:
+      --fail-if-noop: Exit with non-zero code if the workspace is already visible on the focused monitor
+      --when-visible=: What to do when the workspace is visible on another monitor (move|focus|swap)
+    completion:
+      positional:
+        - ["$(aerospace list-workspaces --all)"]
+      dash:
+        - ["$(aerospace list-workspaces --all)"]
+      flag:
+        when-visible: ["move", "focus", "swap"]
+  - name: swap
+    description: Swap the focused window with another window
+    flags:
+      --window-id=: Act on the specified window instead of the focused window
+      --swap-focus: Swap focus away from the currently focused window
+      --wrap-around: Wrap around at the edge of the workspace or depth-first order
+    completion:
+      positional:
+        - ["left", "down", "up", "right", "dfs-next", "dfs-prev"]
+      flag:
+        window-id: ["$(aerospace list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}')"]
+  - name: test
+    description: Condition evaluation utility
+    completion:
+      positional:
+        - ["%{window-id}\twindow ID", "%{window-native-id}\tmacOS native window ID", "%{window-id-native}\tmacOS native window ID (alias)", "%{window-title}\twindow title", "%{window-is-fullscreen}\tis fullscreen", "%{window-layout}\tparent container layout (alias)", "%{window-parent-container-layout}\tparent container layout", "%{app-bundle-id}\tapplication bundle ID", "%{app-name}\tapplication name", "%{app-pid}\tapplication PID", "%{app-exec-path}\tapplication executable path", "%{app-bundle-path}\tapplication bundle path", "%{workspace}\tworkspace name", "%{workspace-is-focused}\tworkspace has focus", "%{workspace-is-visible}\tworkspace is visible", "%{workspace-root-container-layout}\tworkspace root container layout", "%{monitor-id}\t1-based monitor index", "%{monitor-appkit-nsscreen-screens-id}\tNSScreen.screens index", "%{monitor-name}\tmonitor name", "%{monitor-is-main}\tis main monitor", "$nospace(})"]
+        - ["=", "~="]
+        - []
+  - name: test-not
+    description: Negative condition evaluation utility
+    completion:
+      positional:
+        - ["%{window-id}\twindow ID", "%{window-native-id}\tmacOS native window ID", "%{window-id-native}\tmacOS native window ID (alias)", "%{window-title}\twindow title", "%{window-is-fullscreen}\tis fullscreen", "%{window-layout}\tparent container layout (alias)", "%{window-parent-container-layout}\tparent container layout", "%{app-bundle-id}\tapplication bundle ID", "%{app-name}\tapplication name", "%{app-pid}\tapplication PID", "%{app-exec-path}\tapplication executable path", "%{app-bundle-path}\tapplication bundle path", "%{workspace}\tworkspace name", "%{workspace-is-focused}\tworkspace has focus", "%{workspace-is-visible}\tworkspace is visible", "%{workspace-root-container-layout}\tworkspace root container layout", "%{monitor-id}\t1-based monitor index", "%{monitor-appkit-nsscreen-screens-id}\tNSScreen.screens index", "%{monitor-name}\tmonitor name", "%{monitor-is-main}\tis main monitor", "$nospace(})"]
+        - ["=", "~="]
+        - []
+  - name: trigger-binding
+    description: Trigger AeroSpace binding as if it was pressed by user
+    flags:
+      --mode=!: Mode to search the binding in
+    completion:
+      positional:
+        - ["$(aerospace config --get mode.${C_FLAG_MODE:-main}.binding --keys)"]
+      dash:
+        - ["$(aerospace config --get mode.${C_FLAG_MODE:-main}.binding --keys)"]
+      flag:
+        mode: ["$(aerospace list-modes)"]
+  - name: "true"
+    description: Return true value
+  - name: volume
+    description: Manipulate volume
+    persistentflags:
+      --no-gui: Do not show volume GUI indicator
+    completion:
+      positional:
+        - ["up", "down", "mute-toggle", "mute-off", "mute-on"]
+    commands:
+      - name: set
+        description: Set volume to the exact value on scale from 0 to 100
+        completion:
+          positional:
+            - ["$carapace.number.Range({start: 0, end: 100})"]
+  - name: workspace
+    description: Focus the specified workspace
+    flags:
+      --wrap-around: Make it possible to jump between first and last workspaces using (next|prev)
+      --auto-back-and-forth: Automatic back-and-forth when switching to the already focused workspace
+      --fail-if-noop: Exit with non-zero exit code if the switch is a no-op
+      --stdin: Read the list of workspaces from stdin
+      --no-stdin: Ignore the list of workspaces from stdin, even if provided
+    exclusiveflags:
+      - [auto-back-and-forth, fail-if-noop]
+      - [stdin, no-stdin]
+    completion:
+      positional:
+        - ["next", "prev", "$(aerospace list-workspaces --all)"]
+      dash:
+        - ["next", "prev", "$(aerospace list-workspaces --all)"]
+  - name: workspace-back-and-forth
+    description: Switch between the focused workspace and previously focused workspace back and forth

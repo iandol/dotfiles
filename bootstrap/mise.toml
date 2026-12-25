@@ -91,6 +91,7 @@ exclude = ["/*"]
 "~/bin/tweakJSON" = { source = "~/.dotfiles/bin/tweakJSON.sh", mode = "symlink" }
 "~/bin/wlk-live" = { source = "~/.dotfiles/bin/wlk-live", mode = "symlink" }
 # --- carapace completions ---------------------------------------------------
+"~/.config/carapace/specs/aerospace.yaml" = { source = "~/.dotfiles/completions/aerospace.yaml", mode = "symlink" }
 "~/.config/carapace/specs/pandocomatic.yaml" = { source = "~/.dotfiles/completions/pandocomatic.yaml", mode = "symlink" }
 "~/.config/carapace/specs/scrivomatic.yaml" = { source = "~/.dotfiles/completions/scrivomatic.yaml", mode = "symlink" }
 "~/.config/carapace/bridges.yaml" = { source = "~/.dotfiles/completions/bridges.yaml", mode = "symlink" }
