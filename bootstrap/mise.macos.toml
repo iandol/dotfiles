@@ -31,6 +31,7 @@
 "~/.config/aerospace/scratchpad.sh" = "~/.dotfiles/tiling/scratchpad.sh"
 "~/Library/Application Support/spaceman/config.toml" = "~/.dotfiles/tiling/spaceman.toml"
 "~/.config/rift/config.toml" = "~/.dotfiles/tiling/rift.toml"
+"~/.config/omniwm/settings.luau" = "~/.dotfiles/tiling/omniwm.luau"
 "~/.config/paneru/paneru.toml" = "~/.dotfiles/tiling/paneru.toml"
 "~/.config/sketchybar/sketchybarrc" = "~/.dotfiles/tiling/sketchybarrc"
 "~/.config/sketchybar/plugins" = "~/.dotfiles/tiling/sbplugins"

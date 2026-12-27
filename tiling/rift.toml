@@ -22,7 +22,7 @@
 animate = true
 animation_duration = 0.25
 animation_fps = 100.0
-animation_easing = "ease_in_out"
+animation_easing = "spring"
 
 # Space activation behavior
 # - If true, spaces start inactive (rift does not manage windows there)
@@ -106,7 +106,7 @@ default_orientation = "horizontal"
 #   Use the display's UUID as the key (for example, from system profiler or via rift CLI).
 
 [settings.layout.gaps.outer]
-top = 28.0
+top = 0.0
 left = 3.0
 bottom = 3.0
 right = 3.0
@@ -166,7 +166,7 @@ fade_duration_ms = 180.0
 # Trackpad gestures
 [settings.gestures]
 # Enable horizontal swipes to switch virtual workspaces
-enabled = false
+enabled = true
 # Invert horizontal direction (swap next/prev)
 invert_horizontal_swipe = false
 # Maximum vertical travel allowed for the horizontal swipe to register.
@@ -291,6 +291,7 @@ workspace_names = [
 #
 # By default there are no app rules; add or uncomment rules below as needed.
 app_rules = [
+	{ app_id = "net.kovidgoyal.kitty", workspace = 0 },
 	{ app_id = "com.apple.Spotlight", floating = true },
 	{ app_id = "com.binarynights.ForkLift", floating = true },
 	{ app_id = "com.apple.systempreferences", floating = true },
@@ -301,7 +302,6 @@ app_rules = [
 	{ app_id = "com.bitwarden.desktop", workspace = 7, floating = true },
 	{ app_id = "com.hegenberg.BetterTouchTool", floating = true, focus = false },
 	{ app_id = "com.apple.finder", floating = true },
-	{ app_id = "net.kovidgoyal.kitty", workspace = 0 },
 	{ app_id = "com.vivaldi.Vivaldi", workspace = 6 },
 	{ app_id = "io.mpv", workspace = 7 }
 ]
@@ -420,3 +420,4 @@ Mod = "Alt + Shift"
 
 "Alt + Ctrl + S" = "serialize"
 "Alt + Ctrl + Q" = "save_and_exit"
+"Alt + Shift + ;" = { set_workspace_layout = { mode = "scrolling" } }

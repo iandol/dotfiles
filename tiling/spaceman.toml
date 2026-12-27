@@ -32,6 +32,15 @@ bundle_id = "com.apple.Music"
 action = "float"
 
 [[rules]]
+bundle_id = "com.follow.clash"
+action = "float"
+
+[[rules]]
+bundle_id = "com.bitwarden.desktop"
+title_contains = "Bitwarden"
+action = "float"
+
+[[rules]]
 bundle_id = "com.bitwarden.desktop"
 action = "route"
 workspace = 8
@@ -48,6 +57,10 @@ left = 4
 right = 4
 
 [[workspaces]]
+workspace = 1
+monitor = "main"
+
+[[workspaces]]
 workspace = 6
 monitor = "main"
 
@@ -58,6 +71,24 @@ monitor = "main"
 "alt+/" = "none"
 "alt+shift+r" = "retile"
 "alt+shift+b" = "balance"
+"alt+q" = "switch 4"
+"alt+w" = "switch 5"
+"alt+e" = "switch 6"
+"alt+a" = "switch 7"
+"alt+s" = "switch 8"
+"alt+d" = "switch 9"
+"alt+shift+q" = "move 4"
+"alt+shift+w" = "move 5"
+"alt+shift+e" = "move 6"
+"alt+shift+a" = "move 7"
+"alt+shift+s" = "move 8"
+"alt+shift+d" = "move 9"
+"alt+4" = "none"   # optional: free up the old number keys
+"alt+5" = "none"
+"alt+6" = "none"
+"alt+7" = "none"
+"alt+8" = "none"
+"alt+9" = "none"
 
 [labs]
 scratchpad = true
