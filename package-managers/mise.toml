@@ -485,6 +485,17 @@ conda.channel = "conda-forge"
 # Avoid legacy shell-script plugin backends
 disable_backends = ["asdf", "vfox", "ubi"]
 
+# Agent skills: `[skills]` tables below (and in conf.d feature files) are fetched
+# from GitHub by `mise install` and linked into the shared root ~/.agents/skills
+# by `mise skills sync --global`; auto_sync syncs after install/use/upgrade.
+# OpenCode reads ~/.agents/skills natively; Hermes reads it via
+# `skills.external_dirs` in ~/.hermes/config.yaml. One skills.dir for the whole
+# config — conf.d/matlab-agentic.toml sets the same value, keep them in step.
+[settings.skills]
+dir = "~/.agents/skills"
+auto_sync = true
+prune = true
+
 # ------------------------------------------------------------
 # Install hooks
 # ------------------------------------------------------------
@@ -498,3 +509,21 @@ echo "$MISE_INSTALLED_TOOLS" | jq -r '.[] | select(.name == "python") | .install
   "$p/bin/python" -m pip install --quiet --upgrade --disable-pip-version-check pyyaml
 done
 '''
+
+# ------------------------------------------------------------
+# Agent skills — ArtCraft (DeckCraft + WordCraft)
+# ------------------------------------------------------------
+
+# Both ArtCraft apps run on macOS, Linux and Windows, so their skills live in the
+# shared config: every machine gets them with `mise install` (synced into
+# ~/.agents/skills by auto_sync). No `ref` → the repo's default branch is rolled
+# by `mise skills upgrade` / `mise upgrade` (minimum_release_age still applies).
+# DeckCraft: 0.21.0 skill (matches ai.storyteller.deckcraft 0.21.0), 333 commands,
+# deckcraft-cli + 27-tool MCP. WordCraft: DOCX/ODT editor skill.
+[skills.deckcraft]
+source = "github:gokalpgecekusu/artcraft-skills"
+path = "deckcraft"
+
+[skills.wordcraft]
+source = "github:gokalpgecekusu/artcraft-skills"
+path = "wordcraft"

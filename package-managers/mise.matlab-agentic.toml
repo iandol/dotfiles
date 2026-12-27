@@ -7,12 +7,12 @@
 #  MCP binary and 22 skills on every machine, MATLAB or not)
 #
 #   tool   github:matlab/matlab-mcp-server 0.18.0 -> ~/.local/share/mise/shims/matlab-mcp-server
-#   skills 22 skills of MATK-2026.12.b            -> ~/.agents/skills/matlab/<skill> (symlinks)
+#   skills 22 skills of MATK-2026.12.b            -> ~/.agents/skills/<skill> (symlinks)
 #
 # ~/.agents/skills is the one root both agents read: OpenCode scans it natively
 # (global, vendor-neutral) and Hermes sees it via `skills.external_dirs` in
-# ~/.hermes/config.yaml. The nested `matlab/` grouping dir gives Hermes the
-# category label and OpenCode still finds skills under grouping dirs.
+# ~/.hermes/config.yaml. (Shared with the ArtCraft skills in mise.toml; the
+#  single global skills.dir lives there and is repeated below.)
 #
 # Update: bump the version/ref below, then `mise install && mise skills sync --global`.
 # Add a skill group: add [skills.<name>] entries (one per skill directory) for
@@ -26,7 +26,7 @@
 experimental = true
 
 [settings.skills]
-dir = "~/.agents/skills/matlab"
+dir = "~/.agents/skills"
 auto_sync = true
 prune = true
 
