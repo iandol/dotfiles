@@ -527,3 +527,20 @@ path = "deckcraft"
 [skills.wordcraft]
 source = "github:gokalpgecekusu/artcraft-skills"
 path = "wordcraft"
+
+# ------------------------------------------------------------
+# Agent skills — third-party GitHub repos (formerly installed by `npx skills`)
+# ------------------------------------------------------------
+
+# Rolled from each repo's default branch (no ref): `mise skills upgrade` updates
+# them. The `skills` npm CLI used to manage these two with a real directory +
+# ~/.agents/.skill-lock.json; declaring them here puts them in the same store as
+# the other [skills] entries. drawio-skill also has a category symlink in
+# ~/.hermes/skills/diagramming/drawio-skill (bootstrap/mise.toml, mise dot).
+[skills.drawio-skill]
+source = "github:Agents365-ai/drawio-skill"
+path = "skills/drawio-skill"
+
+[skills.find-skills]
+source = "github:vercel-labs/skills"
+path = "skills/find-skills"

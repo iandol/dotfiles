@@ -74,6 +74,7 @@ exclude = ["/*"]
 "~/.hermes/skills/opticka/opticka-eyetracking" = { source = "~/.dotfiles/ai/skills/opticka-eyetracking", mode = "symlink" }
 "~/.agents/skills/opticka-performance-profiling" = { source = "~/.dotfiles/ai/skills/opticka-performance-profiling", mode = "symlink" }
 "~/.hermes/skills/opticka-performance-profiling" = { source = "~/.dotfiles/ai/skills/opticka-performance-profiling", mode = "symlink" }
+"~/.hermes/skills/diagramming/drawio-skill" = { source = "~/.agents/skills/drawio-skill", mode = "symlink" }
 "~/.config/opencode/agents/simple.md" = { source = "~/.dotfiles/ai/agents/simple.md", mode = "symlink" }
 "~/.config/opencode/agents/scipaper.md" = { source = "~/.dotfiles/ai/agents/scipaper.md", mode = "symlink" }
 
