@@ -113,6 +113,7 @@ cargo-binstall = "latest"
 "npm:bats-support" = "latest"
 "npm:bats-assert" = "latest"
 "npm:supergateway" = { version = "latest", os = ["macos"] } # serve local mcp over the network
+"npm:firecrawl-cli" = "latest" # firecrawl CLI (research index skill, web search); auth via `firecrawl login --api-key` / FIRECRAWL_API_KEY
 herdr = "latest"
 # "npm:scrivener-mcp = { version = "latest", os = ["macos"] } # scrivener mcp server
 
@@ -544,3 +545,16 @@ path = "skills/drawio-skill"
 [skills.find-skills]
 source = "github:vercel-labs/skills"
 path = "skills/find-skills"
+
+# ------------------------------------------------------------
+# Agent skills — Firecrawl official research-index skill
+# ------------------------------------------------------------
+
+# Replaces the local annotated copy that lived in ~/.dotfiles/ai/skills: this is
+# Firecrawl's maintained SKILL.md (firecrawl/skills, no release tags yet → roll
+# main). The CLI is the `npm:firecrawl-cli` tool above; authenticate once with
+# `firecrawl login --api-key <key>` (or FIRECRAWL_API_KEY) so the skill's bare
+# `firecrawl research …` commands work. REST fallback: ~/bin/search_papers.sh.
+[skills.firecrawl-research-index]
+source = "github:firecrawl/skills"
+path = "skills/core/firecrawl-research-index"

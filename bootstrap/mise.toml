@@ -59,8 +59,6 @@ exclude = ["/*"]
 "~/.hermes/skills/matlab-tests-opticka" = { source = "~/.dotfiles/ai/skills/matlab-tests-opticka", mode = "symlink" }
 "~/.agents/skills/alyx-api" = { source = "~/.dotfiles/ai/skills/alyx-api", mode = "symlink" }
 "~/.hermes/skills/alyx-api" = { source = "~/.dotfiles/ai/skills/alyx-api", mode = "symlink" }
-"~/.agents/skills/firecrawl-research-index" = { source = "~/.dotfiles/ai/skills/firecrawl-research-index", mode = "symlink" }
-"~/.hermes/skills/firecrawl-research-index" = { source = "~/.dotfiles/ai/skills/firecrawl-research-index", mode = "symlink" }
 "~/.agents/skills/adhd" = { source = "~/.dotfiles/ai/skills/adhd", mode = "symlink" }
 "~/.agents/skills/elvish-config" = { source = "~/.dotfiles/ai/skills/elvish-config", mode = "symlink" }
 "~/.hermes/skills/devops/elvish-config" = { source = "~/.dotfiles/ai/skills/elvish-config", mode = "symlink" }
@@ -90,6 +88,7 @@ exclude = ["/*"]
 "~/bin/fixCase" = { source = "~/.dotfiles/bin/fixCase.rb", mode = "symlink" }
 "~/bin/makeJSON" = { source = "~/.dotfiles/bin/makeJSON.sh", mode = "symlink" }
 "~/bin/tweakJSON" = { source = "~/.dotfiles/bin/tweakJSON.sh", mode = "symlink" }
+"~/bin/search_papers.sh" = { source = "~/.dotfiles/bin/search_papers.sh", mode = "symlink" }
 "~/bin/wlk-live" = { source = "~/.dotfiles/bin/wlk-live", mode = "symlink" }
 # --- carapace completions ---------------------------------------------------
 "~/.config/carapace/specs/aerospace.yaml" = { source = "~/.dotfiles/completions/aerospace.yaml", mode = "symlink" }
