@@ -159,25 +159,18 @@ PY
 '''
 
 [tasks.skills-install]
-description = "Install the skills env (enables it, then mise install + skills sync)"
+description = "Install the skills env (enables it, then mise install; skills auto-sync)"
 depends = ["skills-enable"]
 run = '''
 set -eu
 # Parent mise exports MISE_ENV with the environments selected before
 # skills-enable ran; unset it so the child re-reads miserc.local.toml.
 env -u MISE_ENV mise install
-env -u MISE_ENV mise skills sync --global
 printf 'skills declared: %s\n' "$(env -u MISE_ENV mise skills ls | wc -l)"
 '''
 
-# The MATLAB Agentic Toolkit (MCP server + 22 skills) is part of the skills env.
-[tasks.matlab-install]
-description = "Install the MATLAB MCP server + agentic skills (alias for skills-install)"
-depends = ["skills-install"]
-run = '''
-set -eu
-env -u MISE_ENV mise which matlab-mcp-server
-'''
+# The MATLAB Agentic Toolkit (MCP server + 22 skills) is part of the skills env:
+# `mise run skills-install` installs it; `mise run matlab-update` bumps the pins.
 
 [tasks.matlab-update]
 description = "Update the MATLAB MCP server and toolkit skills to the latest releases"
@@ -289,8 +282,8 @@ PY
 fi
 
 # Always converge installed state, including after a git pull that changed pins.
+# skills auto_sync (settings.skills) re-links changed skill dirs after install.
 mise install
-mise skills sync --global
 
 mise which matlab-mcp-server
 matlab-mcp-server --version

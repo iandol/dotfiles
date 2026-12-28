@@ -215,10 +215,11 @@ env = ["skills"]
 ```
 
 - `mise run skills-enable` — add `skills` to `miserc.local.toml` (idempotent).
-- `mise run skills-install` — the above, then `mise install` + `mise skills sync --global`.
-- `mise run matlab-update` — still bumps the MATLAB MCP version / MATK tag inside
-  `mise.skills.toml`, and no-ops on hosts without the env. `mise run
-  matlab-install` is an alias of `skills-install`.
+- `mise run skills-install` — the above, then `mise install` (skills auto-sync into
+  `~/.agents/skills`). It also installs the MATLAB MCP server + 22 skills.
+- `mise run matlab-update` — bumps the MATLAB MCP version / MATK tag inside
+  `mise.skills.toml` and refreshes the copied tools catalog; no-ops on hosts
+  without the env.
 - Skill-only dotfile links (drawio category symlink, `~/bin/search_papers.sh`)
   live in `bootstrap/mise.skills.toml` as `[dotfiles]` entries (not group
   entries — an env file replaces a whole `[dotfile_groups.*]` table instead of
