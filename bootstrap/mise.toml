@@ -28,8 +28,11 @@
 #   post.sh             steps mise cannot declare yet (git config, plugins)
 #
 # Machine-local choices go in ~/.config/mise/miserc.local.toml (never tracked),
-# e.g. `env = ["hidpi"]` on cog5/cog-WS1/cog6 or `env = ["elvish"]` on
-# cagelab-dev. Platform files load automatically because .miserc.toml sets
+# e.g. `env = ["hidpi", "skills"]` on cog5/cog-WS1/cog6 or `env = ["elvish"]` on
+# cagelab-dev. `skills` selects the global env config
+# ~/.config/mise/config.skills.toml -> package-managers/mise.skills.toml (agent
+# skills + MATLAB agentic toolkit; hosts without it install no skills).
+# Platform files load automatically because .miserc.toml sets
 # auto_env = true; bootstrap.sh disables auto_env on Omarchy/Arch so that
 # mise.linux.toml (apt/i3/sway) is not loaded there.
 
@@ -72,7 +75,6 @@ exclude = ["/*"]
 "~/.hermes/skills/opticka/opticka-eyetracking" = { source = "~/.dotfiles/ai/skills/opticka-eyetracking", mode = "symlink" }
 "~/.agents/skills/opticka-performance-profiling" = { source = "~/.dotfiles/ai/skills/opticka-performance-profiling", mode = "symlink" }
 "~/.hermes/skills/opticka-performance-profiling" = { source = "~/.dotfiles/ai/skills/opticka-performance-profiling", mode = "symlink" }
-"~/.hermes/skills/diagramming/drawio-skill" = { source = "~/.agents/skills/drawio-skill", mode = "symlink" }
 "~/.config/opencode/agents/simple.md" = { source = "~/.dotfiles/ai/agents/simple.md", mode = "symlink" }
 "~/.config/opencode/agents/scipaper.md" = { source = "~/.dotfiles/ai/agents/scipaper.md", mode = "symlink" }
 
@@ -88,7 +90,6 @@ exclude = ["/*"]
 "~/bin/fixCase" = { source = "~/.dotfiles/bin/fixCase.rb", mode = "symlink" }
 "~/bin/makeJSON" = { source = "~/.dotfiles/bin/makeJSON.sh", mode = "symlink" }
 "~/bin/tweakJSON" = { source = "~/.dotfiles/bin/tweakJSON.sh", mode = "symlink" }
-"~/bin/search_papers.sh" = { source = "~/.dotfiles/bin/search_papers.sh", mode = "symlink" }
 "~/bin/wlk-live" = { source = "~/.dotfiles/bin/wlk-live", mode = "symlink" }
 # --- carapace completions ---------------------------------------------------
 "~/.config/carapace/specs/aerospace.yaml" = { source = "~/.dotfiles/completions/aerospace.yaml", mode = "symlink" }
@@ -106,6 +107,9 @@ exclude = ["/*"]
 # tools it declares are available to the `tools` step of the same run.
 "~/.config/default-gems" = { source = "~/.dotfiles/package-managers/default-gems", mode = "symlink" }
 "~/.config/mise/config.toml" = { source = "~/.dotfiles/package-managers/mise.toml", mode = "symlink" }
+# Only read when the machine selects the `skills` config environment
+# (env = ["skills"] in ~/.config/mise/miserc.local.toml); harmless otherwise.
+"~/.config/mise/config.skills.toml" = { source = "~/.dotfiles/package-managers/mise.skills.toml", mode = "symlink" }
 "~/.pixi/manifests/pixi-global.toml" = { source = "~/.dotfiles/package-managers/pixi-global.toml", mode = "symlink" }
 "~/.eget.toml" = { source = "~/.dotfiles/package-managers/eget.toml", mode = "symlink" }
 

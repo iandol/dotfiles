@@ -113,7 +113,6 @@ cargo-binstall = "latest"
 "npm:bats-support" = "latest"
 "npm:bats-assert" = "latest"
 "npm:supergateway" = { version = "latest", os = ["macos"] } # serve local mcp over the network
-"npm:firecrawl-cli" = "latest" # firecrawl CLI (research index skill, web search); auth via `firecrawl login --api-key` / FIRECRAWL_API_KEY
 herdr = "latest"
 # "npm:scrivener-mcp = { version = "latest", os = ["macos"] } # scrivener mcp server
 
@@ -129,41 +128,55 @@ run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --u
 description = "Run mise-en-place relink"
 run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status --verbose && cd $OD"
 
-# MATLAB agentic toolkit (MCP server + 22 skills). Opt-in per host: the feature
-# config lives in the dotfiles, and only hosts that run matlab-link read it.
-[tasks.matlab-link]
-description = "Link the MATLAB agentic toolkit mise config into conf.d (this host only)"
+# Agent skills (ArtCraft, drawio, find-skills, firecrawl, MATLAB Agentic Toolkit).
+# Everything is declared in mise.skills.toml and loads only when this host
+# selects the `skills` config environment: `env = ["hidpi", "skills"]` in
+# ~/.config/mise/miserc.local.toml. These tasks toggle / apply it.
+[tasks.skills-enable]
+description = "Select the `skills` config environment on this host (adds it to miserc.local.toml)"
 run = '''
 set -eu
-src="$HOME/.dotfiles/package-managers/mise.matlab-agentic.toml"
-dst="$HOME/.config/mise/conf.d/matlab-agentic.toml"
-mkdir -p "$(dirname "$dst")"
-if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
-  echo "already linked: $dst -> $src"
-elif [ -e "$dst" ] || [ -L "$dst" ]; then
-  echo "refusing to replace $dst: it exists and is not a link to $src" >&2
-  exit 1
-else
-  ln -s "$src" "$dst"
-  echo "linked: $dst -> $src"
-fi
-mise trust "$dst" >/dev/null 2>&1 || true
-mise config ls | grep -q 'conf.d/matlab-agentic.toml' || {
-  echo "mise does not read $dst (check 'mise config ls')" >&2
-  exit 1
-}
-echo "mise reads it; next: mise run matlab-install"
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/mise/miserc.local.toml"
+mkdir -p "$(dirname "$cfg")"
+python3 - "$cfg" <<'PY'
+import re, sys, pathlib
+p = pathlib.Path(sys.argv[1])
+text = p.read_text() if p.exists() else ""
+m = re.search(r'(?m)^env\s*=\s*\[([^\]]*)\]', text)
+if m:
+    items = [s.strip().strip("\"'") for s in m.group(1).split(",") if s.strip()]
+    if "skills" in items:
+        print("skills environment already selected in", p)
+    else:
+        items.append("skills")
+        p.write_text(text[:m.start()] + "env = [" + ", ".join(f'"{i}"' for i in items) + "]" + text[m.end():])
+        print('added "skills" to', p)
+else:
+    sep = "" if not text or text.endswith("\n") else "\n"
+    p.write_text(text + sep + 'env = ["skills"]\n')
+    print('wrote env = ["skills"] to', p)
+PY
 '''
 
-[tasks.matlab-install]
-description = "Install the MATLAB MCP server and link its skills (links the config first)"
-depends = ["matlab-link"]
+[tasks.skills-install]
+description = "Install the skills env (enables it, then mise install + skills sync)"
+depends = ["skills-enable"]
 run = '''
 set -eu
-mise install
-mise skills sync --global
-printf 'skills declared: %s\n' "$(mise skills ls | wc -l)"
-mise which matlab-mcp-server
+# Parent mise exports MISE_ENV with the environments selected before
+# skills-enable ran; unset it so the child re-reads miserc.local.toml.
+env -u MISE_ENV mise install
+env -u MISE_ENV mise skills sync --global
+printf 'skills declared: %s\n' "$(env -u MISE_ENV mise skills ls | wc -l)"
+'''
+
+# The MATLAB Agentic Toolkit (MCP server + 22 skills) is part of the skills env.
+[tasks.matlab-install]
+description = "Install the MATLAB MCP server + agentic skills (alias for skills-install)"
+depends = ["skills-install"]
+run = '''
+set -eu
+env -u MISE_ENV mise which matlab-mcp-server
 '''
 
 [tasks.matlab-update]
@@ -175,11 +188,11 @@ set -eu
 # /usr/local/bin/matlab-mcp-server shadows the configured version.
 PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
 export PATH
-bundle="$HOME/.dotfiles/package-managers/mise.matlab-agentic.toml"
+bundle="$HOME/.dotfiles/package-managers/mise.skills.toml"
 catalog="$HOME/.local/share/matlab-agentic/toolkit/tools-catalog/matlab-core"
 [ -f "$bundle" ] || { echo "missing $bundle" >&2; exit 1; }
-[ -L "$HOME/.config/mise/conf.d/matlab-agentic.toml" ] || {
-  echo "MATLAB agentic config is not linked on this host; nothing to update."
+mise config ls 2>/dev/null | grep -q 'config\.skills\.toml' || {
+  echo "skills config environment is not selected on this host; nothing to update."
   exit 0
 }
 
@@ -287,8 +300,8 @@ if [ -f "$catalog/VERSION" ]; then
   printf 'toolkit catalog version: %s (reinstall its .mltbx when this changes)\n' \
     "$(awk 'NF && $1 !~ /^#/ { v=$1 } END { print v }' "$catalog/VERSION")"
 fi
-if [ "$changed" = "1" ] && ! git -C "$HOME/.dotfiles" diff --quiet -- package-managers/mise.matlab-agentic.toml; then
-  echo "dotfiles changed: review and commit package-managers/mise.matlab-agentic.toml"
+if [ "$changed" = "1" ] && ! git -C "$HOME/.dotfiles" diff --quiet -- package-managers/mise.skills.toml; then
+  echo "dotfiles changed: review and commit package-managers/mise.skills.toml"
 fi
 echo "Restart the Hermes gateway or run /reload-mcp to use the new server."
 '''
@@ -486,16 +499,10 @@ conda.channel = "conda-forge"
 # Avoid legacy shell-script plugin backends
 disable_backends = ["asdf", "vfox", "ubi"]
 
-# Agent skills: `[skills]` tables below (and in conf.d feature files) are fetched
-# from GitHub by `mise install` and linked into the shared root ~/.agents/skills
-# by `mise skills sync --global`; auto_sync syncs after install/use/upgrade.
-# OpenCode reads ~/.agents/skills natively; Hermes reads it via
-# `skills.external_dirs` in ~/.hermes/config.yaml. One skills.dir for the whole
-# config — conf.d/matlab-agentic.toml sets the same value, keep them in step.
-[settings.skills]
-dir = "~/.agents/skills"
-auto_sync = true
-prune = true
+# Agent skills (ArtCraft, drawio, find-skills, firecrawl, MATLAB Agentic Toolkit)
+# live in mise.skills.toml, loaded only when this machine selects the `skills`
+# config environment — see that file and `mise run skills-enable`. Nothing
+# skill-related is declared here, so hosts without the env install none of them.
 
 # ------------------------------------------------------------
 # Install hooks
@@ -512,49 +519,12 @@ done
 '''
 
 # ------------------------------------------------------------
-# Agent skills — ArtCraft (DeckCraft + WordCraft)
+# Agent skills — moved to package-managers/mise.skills.toml
 # ------------------------------------------------------------
-
-# Both ArtCraft apps run on macOS, Linux and Windows, so their skills live in the
-# shared config: every machine gets them with `mise install` (synced into
-# ~/.agents/skills by auto_sync). No `ref` → the repo's default branch is rolled
-# by `mise skills upgrade` / `mise upgrade` (minimum_release_age still applies).
-# DeckCraft: 0.21.0 skill (matches ai.storyteller.deckcraft 0.21.0), 333 commands,
-# deckcraft-cli + 27-tool MCP. WordCraft: DOCX/ODT editor skill.
-[skills.deckcraft]
-source = "github:gokalpgecekusu/artcraft-skills"
-path = "deckcraft"
-
-[skills.wordcraft]
-source = "github:gokalpgecekusu/artcraft-skills"
-path = "wordcraft"
-
-# ------------------------------------------------------------
-# Agent skills — third-party GitHub repos (formerly installed by `npx skills`)
-# ------------------------------------------------------------
-
-# Rolled from each repo's default branch (no ref): `mise skills upgrade` updates
-# them. The `skills` npm CLI used to manage these two with a real directory +
-# ~/.agents/.skill-lock.json; declaring them here puts them in the same store as
-# the other [skills] entries. drawio-skill also has a category symlink in
-# ~/.hermes/skills/diagramming/drawio-skill (bootstrap/mise.toml, mise dot).
-[skills.drawio-skill]
-source = "github:Agents365-ai/drawio-skill"
-path = "skills/drawio-skill"
-
-[skills.find-skills]
-source = "github:vercel-labs/skills"
-path = "skills/find-skills"
-
-# ------------------------------------------------------------
-# Agent skills — Firecrawl official research-index skill
-# ------------------------------------------------------------
-
-# Replaces the local annotated copy that lived in ~/.dotfiles/ai/skills: this is
-# Firecrawl's maintained SKILL.md (firecrawl/skills, no release tags yet → roll
-# main). The CLI is the `npm:firecrawl-cli` tool above; authenticate once with
-# `firecrawl login --api-key <key>` (or FIRECRAWL_API_KEY) so the skill's bare
-# `firecrawl research …` commands work. REST fallback: ~/bin/search_papers.sh.
-[skills.firecrawl-research-index]
-source = "github:firecrawl/skills"
-path = "skills/core/firecrawl-research-index"
+# [settings.skills], the skill companion tools (npm:firecrawl-cli,
+# github:matlab/matlab-mcp-server) and every [skills.*] entry (ArtCraft,
+# drawio-skill, find-skills, firecrawl-research-index, the 22 MATLAB Agentic
+# Toolkit skills) now live in mise.skills.toml, symlinked as the global
+# ~/.config/mise/config.skills.toml. It loads only when the machine selects the
+# `skills` config environment (`env = ["hidpi", "skills"]` in
+# ~/.config/mise/miserc.local.toml; `mise run skills-enable`).

@@ -137,9 +137,15 @@ Everything mise reads lives in `bootstrap/`, so the repository root stays tidy:
 | `bootstrap/mise.wsl.toml` | WSL entries (`MISE_ENV=wsl`) |
 | `bootstrap/mise.hidpi.toml` | `~/.Xresources` at 150 dpi (`MISE_ENV=hidpi`) |
 | `bootstrap/mise.elvish.toml` | elvish-only host, no zsh/bash links (`MISE_ENV=elvish`) |
+| `bootstrap/mise.skills.toml` | skill-only dotfile links when the `skills` env is selected (`MISE_ENV=skills`) |
 | `bootstrap/mise.windows.toml` | PowerShell profile (`bootstrap.ps1` still drives Windows) |
 | `bootstrap/.miserc.toml` | `auto_env = true`, so the platform files load without a flag |
 | `bootstrap/post.sh` | the imperative remainder, run by `[tasks.bootstrap]` |
+
+The agent-skills config itself is *global*, not a bootstrap file: it lives in
+`package-managers/mise.skills.toml` and `bootstrap/mise.toml` symlinks it to
+`~/.config/mise/config.skills.toml`, the global env config mise reads only when
+the `skills` environment is selected (see below).
 
 ### Why everything lives in `bootstrap/`
 
@@ -182,8 +188,8 @@ decides which config files mise discovers.
 what it is:
 
 ```toml
-# cog5, cog-WS1, cog6: HiDPI
-env = ["hidpi"]
+# cog5, cog-WS1, cog6: HiDPI + agent skills
+env = ["hidpi", "skills"]
 
 # cagelab-dev: elvish only, no ~/.zshrc, ~/.bashrc, ...
 env = ["elvish"]
@@ -192,6 +198,34 @@ env = ["elvish"]
 `bootstrap.sh` merges this list with the platform environment it detects, so
 running it on a HiDPI host selects `hidpi,ubuntu` and `~/.Xresources` stays at
 150 dpi.
+
+### Agent skills are opt-in per machine (`skills` env)
+
+Nothing skill-related is declared in the base config. All agent skills —
+ArtCraft (deckcraft, wordcraft), drawio-skill, find-skills,
+firecrawl-research-index, and the MATLAB Agentic Toolkit (MCP server + 22
+skills) — live in `package-managers/mise.skills.toml`, symlinked by
+`bootstrap/mise.toml` as `~/.config/mise/config.skills.toml`. mise reads a
+global `config.<env>.toml` only when that environment is selected, so hosts
+without `skills` fetch, link and install none of them.
+
+```toml
+# ~/.config/mise/miserc.local.toml on a host that wants the skill set
+env = ["skills"]
+```
+
+- `mise run skills-enable` — add `skills` to `miserc.local.toml` (idempotent).
+- `mise run skills-install` — the above, then `mise install` + `mise skills sync --global`.
+- `mise run matlab-update` — still bumps the MATLAB MCP version / MATK tag inside
+  `mise.skills.toml`, and no-ops on hosts without the env. `mise run
+  matlab-install` is an alias of `skills-install`.
+- Skill-only dotfile links (drawio category symlink, `~/bin/search_papers.sh`)
+  live in `bootstrap/mise.skills.toml` as `[dotfiles]` entries (not group
+  entries — an env file replaces a whole `[dotfile_groups.*]` table instead of
+  merging).
+- Retired: `mise run matlab-link` and `conf.d/matlab-agentic.toml`; hosts that
+  still have the conf.d symlink can delete it — the content moved to
+  `mise.skills.toml`.
 
 ## Existing machines
 

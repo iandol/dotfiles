@@ -1,0 +1,21 @@
+# =============================================================================
+# Agent skills dotfiles — loaded only when the `skills` config env is selected
+# =============================================================================
+# Opt a host in with  env = ["hidpi", "skills"]  in
+# ~/.config/mise/miserc.local.toml (or `mise run skills-enable`).
+#
+# The skills themselves are declared in package-managers/mise.skills.toml,
+# symlinked by bootstrap/mise.toml as ~/.config/mise/config.skills.toml and
+# read by mise only when the env is selected. The two whole-file links below
+# only make sense once those skill links exist in ~/.agents/skills, so they are
+# declared here (not in mise.toml) and exist only on hosts that select the env:
+#   ~/.hermes/skills/diagramming/drawio-skill  category link for Hermes
+#   ~/bin/search_papers.sh                      REST fallback for the firecrawl skill
+#
+# Do NOT declare [dotfile_groups.*] here: an env file replaces a group's whole
+# definition rather than merging into mise.toml. Whole-file [dotfiles] entries
+# are additive and work.
+
+[dotfiles]
+"~/.hermes/skills/diagramming/drawio-skill" = { source = "~/.agents/skills/drawio-skill", mode = "symlink" }
+"~/bin/search_papers.sh" = { source = "~/.dotfiles/bin/search_papers.sh", mode = "symlink" }

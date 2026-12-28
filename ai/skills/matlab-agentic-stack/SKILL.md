@@ -203,12 +203,13 @@ MATLAB_UPDATE_CHECK=1 mise run matlab-update   # report only; exit 1 if stale
 The task resolves the latest MCP release with `mise latest` (git tags as the
 no-auth fallback) and the latest toolkit tag with `git ls-remote`, rewrites
 `version` on the MCP tool and every skill `ref` in
-`~/.dotfiles/package-managers/mise.matlab-agentic.toml`, runs `mise install` +
+`~/.dotfiles/package-managers/mise.skills.toml` (the opt-in `skills` mise config
+environment — the MATLAB toolkit is part of it), runs `mise install` +
 `mise skills sync --global`, refreshes the copied `tools-catalog/matlab-core`
 tree from the new toolkit tag, and verifies the shim and skill count. It refuses
-to run on hosts where the MATLAB conf.d file is not linked. It leaves the
-dotfiles change uncommitted so the bump is reviewable. No `gh` login is needed
-on the host (the mac is unauthenticated).
+to run on hosts where the `skills` config environment is not selected. It leaves
+the dotfiles change uncommitted so the bump is reviewable. No `gh` login is
+needed on the host (the mac is unauthenticated).
 
 Schedule it with `mise run matlab-schedule`, which installs a weekly Sunday
 03:00 job with the native scheduler: a systemd user timer on Linux

@@ -1,29 +1,45 @@
-# MATLAB Agentic Toolkit, installed with mise instead of the GUI installer.
-# Source of truth: ~/.dotfiles/package-managers/mise.matlab-agentic.toml
-# Linked into mise's conf.d only on machines that need it:
-#   mise run matlab-link      link this file into conf.d + trust it (idempotent)
-#   mise run matlab-install   the above, then mise install + skills sync
-# (deliberately not in bootstrap/mise.toml [dotfiles]: that would install the
-#  MCP binary and 22 skills on every machine, MATLAB or not)
+# =============================================================================
+# Agent skills — opt-in per machine via the `skills` config environment
+# =============================================================================
+# Everything that installs agent skills lives here: ArtCraft (DeckCraft +
+# WordCraft), drawio-skill, find-skills, Firecrawl research-index, and the
+# MATLAB Agentic Toolkit (MCP server + 22 skills). The file is NOT loaded by
+# default — only a host that selects the `skills` config environment reads it,
+# so other machines fetch and link none of these.
+#
+# Enable on a machine (the "local key", same idea as `hidpi`):
+#
+#   ~/.config/mise/miserc.local.toml:
+#     env = ["hidpi", "skills"]
+#
+#   mise run skills-enable    # edits miserc.local.toml, then re-applies
+#
+# How it loads: bootstrap/mise.toml symlinks this file into the global config
+# dir as ~/.config/mise/config.skills.toml; mise reads `config.<env>.toml` only
+# when the environment is selected (`-E skills`, MISE_ENV=skills, or
+# miserc.local.toml). `mise config ls` lists it; without the env it is absent
+# and `mise skills ls` is empty (no [skills] entries anywhere else).
 #
 #   tool   github:matlab/matlab-mcp-server 0.18.0 -> ~/.local/share/mise/shims/matlab-mcp-server
 #   skills 22 skills of MATK-2026.12.b            -> ~/.agents/skills/<skill> (symlinks)
 #
-# ~/.agents/skills is the one root both agents read: OpenCode scans it natively
-# (global, vendor-neutral) and Hermes sees it via `skills.external_dirs` in
-# ~/.hermes/config.yaml. (Shared with the ArtCraft skills in mise.toml; the
-#  single global skills.dir lives there and is repeated below.)
+# `mise skills sync --global` links everything into ~/.agents/skills — the one
+# root OpenCode reads natively and Hermes reads via `skills.external_dirs`.
+# GitHub skills carry no `ref` (default branch, rolled by `mise skills upgrade`
+# / `mise upgrade`; minimum_release_age still applies). The MATLAB toolkit is
+# pinned to a MATK-* tag; `mise run matlab-update` bumps the version/ref here.
 #
-# Update: bump the version/ref below, then `mise install && mise skills sync --global`.
-# Add a skill group: add [skills.<name>] entries (one per skill directory) for
-# `skills-catalog/<group>/<name>`; list them with
+# Careful: matlab-update rewrites EVERY `ref = "..."` line in this file to the
+# new MATK tag — keep rolling skills written without a `ref` line.
+#
+# Add a MATLAB skill group: add [skills.<name>] entries (one per skill
+# directory) for `skills-catalog/<group>/<name>`; list them with
 #   gh api repos/matlab/matlab-agentic-toolkit/git/trees/main?recursive=1 \
 #     --jq '.tree[].path|select(endswith("/SKILL.md"))'
 #
-# `experimental = true` is required for the [skills] table (mise >= 2026.12.3).
-
-[settings]
-experimental = true
+# `experimental = true` (needed for [skills]) is set in mise.toml.
+# The single global skills.dir is this value; mise.toml's old copy was removed
+# when the skills moved here.
 
 [settings.skills]
 dir = "~/.agents/skills"
@@ -31,8 +47,47 @@ auto_sync = true
 prune = true
 
 [tools]
+"npm:firecrawl-cli" = "latest" # CLI for the firecrawl-research-index skill; `firecrawl login --api-key` stores auth
 "github:matlab/matlab-mcp-server" = { version = "0.18.0", matching = "matlab-mcp-server-", rename_exe = "matlab-mcp-server" }
 
+# ------------------------------------------------------------
+# ArtCraft (DeckCraft + WordCraft) — cross-platform apps
+# ------------------------------------------------------------
+# DeckCraft: 0.21.0 skill (matches ai.storyteller.deckcraft 0.21.0), 333 commands,
+# deckcraft-cli + 27-tool MCP. WordCraft: DOCX/ODT editor skill.
+[skills.deckcraft]
+source = "github:gokalpgecekusu/artcraft-skills"
+path = "deckcraft"
+
+[skills.wordcraft]
+source = "github:gokalpgecekusu/artcraft-skills"
+path = "wordcraft"
+
+# ------------------------------------------------------------
+# Third-party GitHub repos (formerly installed by `npx skills`)
+# ------------------------------------------------------------
+# drawio-skill also has a category symlink in ~/.hermes/skills/diagramming/drawio-skill
+# (bootstrap/mise.skills.toml, mise dot — only when the skills env is selected).
+[skills.drawio-skill]
+source = "github:Agents365-ai/drawio-skill"
+path = "skills/drawio-skill"
+
+[skills.find-skills]
+source = "github:vercel-labs/skills"
+path = "skills/find-skills"
+
+# ------------------------------------------------------------
+# Firecrawl official research-index skill
+# ------------------------------------------------------------
+# Firecrawl's maintained SKILL.md (firecrawl/skills, no release tags yet → roll
+# main). REST fallback script: ~/bin/search_papers.sh (bootstrap/mise.skills.toml).
+[skills.firecrawl-research-index]
+source = "github:firecrawl/skills"
+path = "skills/core/firecrawl-research-index"
+
+# ------------------------------------------------------------
+# MATLAB Agentic Toolkit — 22 skills (pinned tag; see matlab-update task)
+# ------------------------------------------------------------
 [skills.matlab-create-live-script]
 source = "github:matlab/matlab-agentic-toolkit"
 path = "skills-catalog/matlab-core/matlab-create-live-script"
