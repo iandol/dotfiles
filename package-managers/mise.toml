@@ -120,13 +120,13 @@ herdr = "latest"
 # mise tasks
 # ------------------------------------------------------------
 
-[tasks.bootstrap]
-description = "Run mise-en-place full bootstrap"
-run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --update --upgrade --force-dotfiles --prune-dotfiles -y && cd $OD"
+[tasks.dotfiles-bootstrap]
+description = "Run full mise bootstrap (update mise, upgrade tools, apply/prune dotfiles)"
+run = "cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --update --upgrade --force-dotfiles --prune-dotfiles -y"
 
 [tasks.dotfiles-relink]
-description = "Run mise-en-place relink"
-run = "OD=$(pwd) && cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status --verbose && cd $OD"
+description = "Re-apply dotfiles symlinks and show drift (mise dot)"
+run = "cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status --verbose"
 
 # Agent skills (ArtCraft, drawio, find-skills, firecrawl, MATLAB Agentic Toolkit).
 # Everything is declared in mise.skills.toml and loads only when this host
@@ -158,6 +158,34 @@ else:
 PY
 '''
 
+[tasks.skills-disable]
+description = "Deselect the `skills` config environment on this host (removes it from miserc.local.toml)"
+run = '''
+set -eu
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/mise/miserc.local.toml"
+python3 - "$cfg" <<'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1])
+if not p.exists():
+    print("no", p, "- skills environment not selected")
+    raise SystemExit(0)
+text = p.read_text()
+m = re.search(r'(?m)^env\s*=\s*\[([^\]]*)\]', text)
+if not m:
+    print("skills environment not selected in", p)
+    raise SystemExit(0)
+items = [s.strip().strip("\"'") for s in m.group(1).split(",") if s.strip()]
+if "skills" not in items:
+    print("skills environment not selected in", p)
+    raise SystemExit(0)
+items.remove("skills")
+line = "env = [" + ", ".join(f'"{i}"' for i in items) + "]" if items else "env = []"
+p.write_text(text[:m.start()] + line + text[m.end():])
+print('removed "skills" from', p)
+print("hint: run 'mise skills sync --global --prune' to remove the skill links from ~/.agents/skills")
+PY
+'''
+
 [tasks.skills-install]
 description = "Install the skills env (enables it, then mise install; skills auto-sync)"
 depends = ["skills-enable"]
@@ -166,7 +194,7 @@ set -eu
 # Parent mise exports MISE_ENV with the environments selected before
 # skills-enable ran; unset it so the child re-reads miserc.local.toml.
 env -u MISE_ENV mise install
-printf 'skills declared: %s\n' "$(env -u MISE_ENV mise skills ls | wc -l)"
+printf 'skills declared: %s\n' "$(env -u MISE_ENV mise skills ls | awk '$1 != "mise"' | wc -l)"
 '''
 
 # The MATLAB Agentic Toolkit (MCP server + 22 skills) is part of the skills env:
@@ -287,8 +315,8 @@ mise install
 
 mise which matlab-mcp-server
 matlab-mcp-server --version
-printf 'skills declared: %s\n' "$(mise skills ls | wc -l)"
-printf 'skills commit:   %s\n' "$(mise skills ls | awk '{print $3}' | sort -u | tr '\n' ' ')"
+printf 'skills declared: %s\n' "$(mise skills ls | awk '$1 != "mise"' | wc -l)"
+printf 'skills commit:   %s\n' "$(mise skills ls | awk '$1 != "mise" {print $3}' | sort -u | tr '\n' ' ')"
 if [ -f "$catalog/VERSION" ]; then
   printf 'toolkit catalog version: %s (reinstall its .mltbx when this changes)\n' \
     "$(awk 'NF && $1 !~ /^#/ { v=$1 } END { print v }' "$catalog/VERSION")"
@@ -453,17 +481,51 @@ echo "the major-version alias was used."
 description = "Clean the elvish eval cache"
 run = "rm -rf ~/.cache/elvish/completions"
 
-[tasks.sync-to-ubuntu]
-description = "Install the macOS to Ubuntu folder rsync"
-run = "bash ~/.dotfiles/tools/sync/install-macos.sh"
+# Folder sync schedulers: install on the host that should run the sync job.
+# The task names say which OS they run on; guards keep them harmless elsewhere.
+[tasks.sync-install-macos]
+description = "macOS only: install the launchd agent that rsyncs from this Mac to the Ubuntu host"
+run = '''
+set -eu
+if [ "$(uname -s)" != "Darwin" ]; then
+  echo "sync-install-macos: macOS only — nothing to do"
+  exit 0
+fi
+bash "$HOME/.dotfiles/tools/sync/install-macos.sh"
+'''
 
-[tasks.sync-to-mac]
-description = "Install the Ubuntu to macOS folder rsync"
-run = "bash ~/.dotfiles/tools/sync/install-ubuntu.sh"
+[tasks.sync-install-ubuntu]
+description = "Linux only: install the systemd user timer that rsyncs from this host to the Mac"
+run = '''
+set -eu
+if [ "$(uname -s)" != "Linux" ]; then
+  echo "sync-install-ubuntu: Linux only — nothing to do"
+  exit 0
+fi
+bash "$HOME/.dotfiles/tools/sync/install-ubuntu.sh"
+'''
+
+[tasks.sync-uninstall]
+description = "Remove the folder-sync scheduler installed on this host (launchd on macOS, systemd on Linux)"
+run = '''
+set -eu
+case "$(uname -s)" in
+  Darwin) bash "$HOME/.dotfiles/tools/sync/uninstall-macos-launchd.sh" ;;
+  Linux)  bash "$HOME/.dotfiles/tools/sync/uninstall-ubuntu-systemd-user.sh" ;;
+  *) echo "sync-uninstall: unsupported OS $(uname -s)" >&2; exit 1 ;;
+esac
+'''
 
 [tasks.snap-cache-clean]
-description = "Run the script to clean the snap cache and save disk space"
-run = "sudo ~/bin/snapcache.sh"
+description = "Linux only: clean the snap cache to reclaim disk space"
+run = '''
+set -eu
+if [ "$(uname -s)" != "Linux" ] || ! command -v snap >/dev/null 2>&1; then
+  echo "snap-cache-clean: snap not available on this host — nothing to do"
+  exit 0
+fi
+sudo "$HOME/bin/snapcache.sh"
+'''
 
 # ------------------------------------------------------------
 # mise settings
@@ -493,8 +555,9 @@ conda.channel = "conda-forge"
 disable_backends = ["asdf", "vfox", "ubi"]
 
 # Agent skills (ArtCraft, drawio, find-skills, firecrawl, MATLAB Agentic Toolkit)
-# live in mise.skills.toml, loaded only when this machine selects the `skills`
-# config environment — see that file and `mise run skills-enable`. Nothing
+# live in mise.skills.toml, symlinked as ~/.config/mise/config.skills.toml and
+# loaded only when this machine selects the `skills` config environment — see
+# that file and `mise run skills-enable` / `skills-disable`. Nothing
 # skill-related is declared here, so hosts without the env install none of them.
 
 # ------------------------------------------------------------
@@ -510,14 +573,3 @@ echo "$MISE_INSTALLED_TOOLS" | jq -r '.[] | select(.name == "python") | .install
   "$p/bin/python" -m pip install --quiet --upgrade --disable-pip-version-check pyyaml
 done
 '''
-
-# ------------------------------------------------------------
-# Agent skills — moved to package-managers/mise.skills.toml
-# ------------------------------------------------------------
-# [settings.skills], the skill companion tools (npm:firecrawl-cli,
-# github:matlab/matlab-mcp-server) and every [skills.*] entry (ArtCraft,
-# drawio-skill, find-skills, firecrawl-research-index, the 22 MATLAB Agentic
-# Toolkit skills) now live in mise.skills.toml, symlinked as the global
-# ~/.config/mise/config.skills.toml. It loads only when the machine selects the
-# `skills` config environment (`env = ["hidpi", "skills"]` in
-# ~/.config/mise/miserc.local.toml; `mise run skills-enable`).
