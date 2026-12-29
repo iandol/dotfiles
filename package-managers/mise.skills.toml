@@ -51,10 +51,13 @@ prune = true
 "github:matlab/matlab-mcp-server" = { version = "0.18.0", matching = "matlab-mcp-server-", rename_exe = "matlab-mcp-server" }
 
 # ------------------------------------------------------------
-# ArtCraft (DeckCraft + WordCraft) — cross-platform apps
+# ArtCraft (DeckCraft + WordCraft + VectorCraft) — cross-platform apps
 # ------------------------------------------------------------
 # DeckCraft: 0.21.0 skill (matches ai.storyteller.deckcraft 0.21.0), 333 commands,
 # deckcraft-cli + 27-tool MCP. WordCraft: DOCX/ODT editor skill.
+# VectorCraft: 0.27.0 skill (matches ai.storyteller.vectorcraft 0.27.0), 1,155
+# commands, vectorcraft-cli + 34-tool MCP; draw vector illustrations/diagrams and
+# export transparent PNGs for DeckCraft slides (DeckCraft cannot render SVG).
 [skills.deckcraft]
 source = "github:gokalpgecekusu/artcraft-skills"
 path = "deckcraft"
@@ -62,6 +65,10 @@ path = "deckcraft"
 [skills.wordcraft]
 source = "github:gokalpgecekusu/artcraft-skills"
 path = "wordcraft"
+
+[skills.vectorcraft]
+source = "github:gokalpgecekusu/artcraft-skills"
+path = "vectorcraft"
 
 # ------------------------------------------------------------
 # Third-party GitHub repos (formerly installed by `npx skills`)
