@@ -10,7 +10,7 @@ experimental-native-tabs = true
 # You can use it to add commands that run after AeroSpace startup.
 # Available commands : https://nikitabobko.github.io/AeroSpace/commands
 after-startup-command = [
-	'exec-and-forget borders active_color=0xaafeaf60 inactive_color=0x66644d29 width=8.0',
+	#'exec-and-forget borders ...', # replaced by riftborders (brew service)
 	#'exec-and-forget sketchybar', #use a brew service as it is better
 ]
 

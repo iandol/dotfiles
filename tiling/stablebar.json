@@ -1,0 +1,211 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Seb-GRAF/StableBar/v0.26.0-beta.20261229143554.2991/stablebar.schema.json",
+  "theme": {
+    "id": "glass"
+  },
+  "bar": {
+    "offset": 0
+  },
+  "widgets": [
+    {
+      "id": "apple",
+      "type": "appleMenu",
+      "position": "left"
+    },
+    {
+      "id": "sound",
+      "type": "audio",
+      "position": "right",
+      "details": true
+    },
+    {
+      "id": "menu-bar-items",
+      "type": "menuBarItems",
+      "position": "right"
+    },
+    {
+      "id": "quick-toggles",
+      "type": "quickToggles",
+      "position": "right"
+    },
+    {
+      "id": "workspaces",
+      "position": "left",
+      "type": "workspaces",
+      "workspace": {
+        "focusedWindowStyle": null,
+        "magnification": null,
+        "previews": null
+      }
+    },
+    {
+      "id": "app-menu",
+      "type": "appMenu",
+      "position": "left",
+      "expandOnHover": true
+    },
+    {
+      "details": true,
+      "id": "system-monitor",
+      "layout": {
+        "children": [
+          {
+            "children": [
+              {
+                "source": "icon",
+                "style": {
+                  "iconSize": 8.5
+                },
+                "type": "symbol"
+              }
+            ],
+            "lineWidth": 2,
+            "role": "meter",
+            "source": "cpu",
+            "style": {
+              "iconSize": 18
+            },
+            "type": "ring"
+          },
+          {
+            "field": "text",
+            "type": "field"
+          },
+          {
+            "children": [
+              {
+                "name": "memorychip",
+                "style": {
+                  "iconSize": 8.5
+                },
+                "type": "symbol"
+              }
+            ],
+            "lineWidth": 2,
+            "role": "meter",
+            "source": "memory",
+            "style": {
+              "iconSize": 18
+            },
+            "type": "ring"
+          },
+          {
+            "children": [
+              {
+                "field": "memory",
+                "type": "field"
+              },
+              {
+                "text": "%",
+                "type": "text"
+              }
+            ],
+            "style": {
+              "spacing": 0
+            },
+            "type": "row"
+          }
+        ],
+        "type": "row"
+      },
+      "position": "right",
+      "type": "system"
+    },
+    {
+      "details": true,
+      "id": "battery",
+      "layout": {
+        "children": [
+          {
+            "children": [
+              {
+                "source": "icon",
+                "style": {
+                  "iconSize": 8.5
+                },
+                "type": "symbol"
+              }
+            ],
+            "lineWidth": 2,
+            "role": "meter",
+            "source": "percent",
+            "style": {
+              "iconSize": 18
+            },
+            "type": "ring"
+          },
+          {
+            "field": "text",
+            "type": "field"
+          }
+        ],
+        "type": "row"
+      },
+      "position": "right",
+      "type": "battery"
+    },
+    {
+      "id": "clock",
+      "type": "clock",
+      "position": "right",
+      "format": "EEE MMM d  HH:mm",
+      "details": true,
+      "layout": {
+        "children": [
+          {
+            "field": "date",
+            "role": "secondary",
+            "type": "field"
+          },
+          {
+            "field": "time",
+            "role": "time",
+            "type": "field"
+          }
+        ],
+        "type": "row"
+      }
+    }
+  ],
+  "packages": [
+    {
+      "enabled": true,
+      "id": "now-playing",
+      "settings": {
+        "barLook": "Compact",
+        "barWidth": 160
+      },
+      "version": "2.0.0"
+    },
+    {
+      "enabled": true,
+      "id": "weather",
+      "settings": {
+        "location": "Shanghai",
+        "units": "metric"
+      },
+      "version": "1.0.4"
+    }
+  ],
+  "widgetOrder": [
+    "apple",
+    "workspaces",
+    "app-menu",
+    "weather",
+    "system-monitor",
+    "battery",
+    "sound",
+    "clock",
+    "menu-bar-items",
+    "quick-toggles",
+    "now-playing"
+  ],
+  "widgetOverrides": {
+    "now-playing": {
+      "position": "notchRight"
+    },
+    "weather": {
+      "position": "right"
+    }
+  }
+}

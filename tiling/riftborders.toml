@@ -1,0 +1,13 @@
+# ░█▀▄░▀█▀░█▀▀░▀█▀░█▀▄░█▀█░█▀▄░█▀▄░█▀▀░█▀▄░█▀▀
+# ░█▀▄░░█░░█▀▀░░█░░█▀▄░█░█░█▀▄░█░█░█▀▀░█▀▄░▀▀█
+# ░▀░▀░▀▀▀░▀░░░░▀░░▀▀░░▀▀▀░▀░▀░▀▀░░▀▀▀░▀░▀░▀▀▀
+# riftborders config — deployed to ~/.config/riftborders/config.toml
+#
+# Migrated from jankyborders (started by AeroSpace):
+#   borders active_color=0xaafeaf60 inactive_color=0x66644d29 width=8.0
+# jankyborders colours are 0xAARRGGBB; riftborders takes #RRGGBBAA.
+# Run `riftborders reload` after editing.
+
+color = "#feaf60aa"
+inactive_color = "#644d2966"
+width = 6

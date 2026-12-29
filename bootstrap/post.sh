@@ -10,7 +10,7 @@
 #   packages, dotfile links, login shell, shell activation, directories
 #
 # Kept here:
-#   git configuration, zsh plugin manager, x-cmd,
+#   git configuration, zsh plugin manager, x-cmd, Ruby default gems,
 #   diff-so-fancy fatpack, Flatpak remote + apps, LightDM greeter wallpaper,
 #   macOS Finder flag
 
@@ -141,6 +141,37 @@ setup_zsh() {
 		mkdir -p "$(dirname "${ZNAP_DIR}")"
 		git clone --depth 1 "${ZNAP_REPO}" "${ZNAP_DIR}" || warn "znap installation failed"
 	fi
+}
+
+# ---------------------------------------------------------------------------
+# Ruby default gems — replaces rbenv-default-gems
+# ---------------------------------------------------------------------------
+# mise's ruby does not read ~/.config/default-gems (that is an rbenv plugin
+# convention), so gems installed into one Ruby vanish on the next Ruby upgrade.
+# Pandoc's .rb filters (paru) and the CLI gems in the list depend on these, so
+# reinstall any that are missing into the active mise Ruby.
+DEFAULT_GEMS_FILE="${DOTFILES}/package-managers/default-gems"
+
+setup_ruby_gems() {
+	local line gemname missing=()
+
+	have gem || { warn "ruby/gem is not installed; skipping Ruby default gems"; return 0; }
+	[[ -f "${DEFAULT_GEMS_FILE}" ]] || return 0
+
+	while IFS= read -r line || [[ -n "${line}" ]]; do
+		gemname="${line%%#*}"
+		gemname="${gemname//[[:space:]]/}"
+		[[ -n "${gemname}" ]] || continue
+		gem list --installed --exact "${gemname}" >/dev/null 2>&1 ||
+			missing+=("${gemname}")
+	done < "${DEFAULT_GEMS_FILE}"
+
+	((${#missing[@]})) || { ok "Ruby default gems already installed"; return 0; }
+
+	step "Installing Ruby default gems: ${missing[*]}"
+	for gemname in "${missing[@]}"; do
+		gem install --no-document "${gemname}" || warn "Could not install Ruby gem ${gemname}"
+	done
 }
 
 # ---------------------------------------------------------------------------
@@ -281,6 +312,7 @@ main() {
 
 	setup_git
 	setup_zsh
+	setup_ruby_gems
 	install_xcmd
 	install_greeter_wallpaper
 	case "${PLATFORM}" in

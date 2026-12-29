@@ -43,7 +43,7 @@ is left alone, so re-running it is supported, not a fresh-machine-only action.
   as `java = "25"` stay at 25; `latest` entries fetch the newest release);
 - re-applies the dotfile entries (a no-op unless the pull changed one);
 - sets the login shell and shell activation;
-- runs `bootstrap/post.sh` again: git config, znap, rbenv-default-gems, x-cmd,
+- runs `bootstrap/post.sh` again: git config, znap, Ruby default gems, x-cmd,
   Flatpak remote + OBS, diff-so-fancy.
 
 Hooks and the `bootstrap` task run on every bootstrap by design, so they are
@@ -91,7 +91,7 @@ git-pulls the repo — only `bootstrap.sh` does that.
 | rotz host selectors for `~/.Xresources` | `mise.linux.toml` (100 dpi) + `mise.hidpi.toml` (150 dpi) | HiDPI hosts select `hidpi` locally |
 | `setup_zsh`'s `/etc/shells` + `chsh` | `[bootstrap.user] login_shell = "zsh"` | mise resolves the name after packages are installed |
 | `detect_platform` | still in `bootstrap.sh` (and `post.sh`) | mise has no OS-distro selector; `auto_env` covers linux/macos only |
-| `setup_zsh`'s znap clone, `setup_rbenv`, `setup_git`, x-cmd | `bootstrap/post.sh` | no declarative mise equivalent |
+| `setup_zsh`'s znap clone, `setup_rbenv` (default gems), `setup_git`, x-cmd | `bootstrap/post.sh` | no declarative mise equivalent |
 | `git config --global ...` | `bootstrap/post.sh` | identity is now only filled in when missing (bootstrap no longer overwrites a real name/email) |
 | Xcode CLT check, Homebrew installer, apt seed | `bootstrap.sh` | a seed is unavoidable: mise, git and curl must exist first |
 | `install_mise_tools` (`mise install`) | built-in `tools` step | `~/.config/mise/config.toml` is a dotfiles entry; mise applies it first and re-reads, so `[tools]` installs in the same run |
@@ -106,8 +106,11 @@ git-pulls the repo — only `bootstrap.sh` does that.
   need Homebrew and do not install it. The shell configs and aliases expect
   `/opt/homebrew/bin/brew` (or the Linuxbrew prefix) to exist, so `bootstrap.sh`
   installs Homebrew first and lets mise fill in missing formulae.
-- **Git configuration, znap, rbenv default gems, x-cmd.** No declarative
-  equivalent; they live in `bootstrap/post.sh`.
+- **Git configuration, znap, Ruby default gems, x-cmd.** No declarative
+  equivalent; they live in `bootstrap/post.sh`. mise's ruby does not read
+  `~/.config/default-gems`, so `setup_ruby_gems` installs any missing gems from
+  `package-managers/default-gems` into the active mise Ruby on every bootstrap —
+  this is what restores `paru` (Pandoc's Ruby filters) after a Ruby upgrade.
 - **Flatpak.** mise installs no Flatpak remotes. `post.sh` adds `flathub` to the
   **system** installation and installs the app list there — OBS, Pinta and
   Bitwarden on Ubuntu, OBS only on Raspberry Pi OS (Pinta has no Pi build) —
