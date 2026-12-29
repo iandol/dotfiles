@@ -26,6 +26,10 @@ Sources live in `~/.dotfiles/shells/elvish/` and are linked to `~/.config/elvish
 mise (see `mise-tool-management`). Edit the repo file, never the linked
 copy.
 
+Syntax highlighting for Elvish in the Winc editor lives in a separate plugin repo,
+`~/Code/winc-elvish/plugins/elvish` (`grammars/elvish.syntax` and `elvish-transcript.syntax`);
+load the `winc-plugin-development` skill before touching it.
+
 - `aliases.elv` is sourced by the interactive rc. A prompt-callable helper needs both a
   plain `fn name { ... }` **and** `edit:add-var name~ $name~`; do not duplicate those
   `edit:add-var` calls in `rc.elv`.

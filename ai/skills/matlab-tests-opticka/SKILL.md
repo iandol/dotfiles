@@ -259,6 +259,47 @@ isHW  = cellfun(@(c) any(strcmp(c,'hardware')), {suite.Tags});
 results = run(suite(~isHW));
 ```
 
+Use a dedicated tag for each optional external application (e.g. `labrecorder`
+for tests that need LabRecorderCLI), and exclude it explicitly in the workflow
+alongside hardware tests:
+
+```matlab
+runOptickaTests('excludeTag', {'hardware','labrecorder'})   %> cell array works
+```
+
+Put the CLI lookup + `assumeTrue` in `TestClassSetup` as well, so a local run on
+a machine without the application reports skipped tests rather than failures.
+
+## Integration tests against a live external app (LabRecorder)
+
+To prove an LSL producer against a real consumer (not just liblsl loopback),
+launch LabRecorderCLI in RCS mode, select streams over TCP, start/stop, then
+parse the XDF it wrote. Protocol details, the no-toolbox Java socket harness,
+the "timestamps after stop are dropped" rule and the XDF wire format are in
+`references/labrecorder-integration-tests.md`; a ready XDF reader (numeric +
+`string` streams) is `scripts/readXdfMini.m` (copy it into `tests/private/`).
+
+Set `LABRECORDER_RCS_PORT` to drive an already-running LabRecorder (GUI or
+CLI) instead of spawning a CLI: attach mode never launches or kills a
+process, chooses the output with RCS `filename {root:…} {template:…}`, and
+detects completion by polling RCS (`select none` then `start`) because there
+is no log to watch. A GUI only listens for RCS when its config enables it —
+see the reference for the config path that avoids the "Config file not found"
+dialog.
+
+- **Cover the producer interfaces the user actually relies on**, not just
+  plain numeric markers: record a continuous stream over ~5 s, live strobed
+  words via `sendStrobe` / `prepareStrobe`+`triggerStrobe` / `sendTTL`, and a
+  `cf_string` text stream with timestamped messages. Build the recording in
+  0.5 s segments (push queued chunks with past timestamps, send live events at
+  segment boundaries, pause the remainder per segment), and verify each live
+  strobe timestamp against a `[getLSLTime before, after]` window.
+- **Preserve the XDF for the user.** The per-test temp folder is deleted in
+  teardown, so copy the verified XDF to
+  `fullfile(l.paths.savedData,'<TestName>')` (`~/OptickaFiles/SavedData/...`)
+  and print its full path at the end of the test — the user opens the file
+  after the run.
+
 ## Converting a legacy function test
 
 1. Rename `myTest.m` (function) to `MyTest.m` (class, PascalCase).
@@ -277,6 +318,10 @@ results = run(suite(~isHW));
 - Use `addOptickaToPath` in `TestClassSetup`; remember `tests/` is stripped
   from the path by default.
 - Tab indentation and Doxygen-style `%>` comments, per AGENTS.md.
+- Helper functions for tests go in `tests/private/*.m`; functions there are
+  callable from test class files in `tests/` but cannot be added to the path —
+  `addpath('tests/private')` is silently ignored. To debug one, call it through
+  a temporary wrapper function in `tests/`.
 - Tests that need PTB/`GetSecs` run locally but need `assume` guards or the
   `hardware` tag for CI.
 - **`verbose` is abstract in `optickaCore`**: subclass it as a bare
@@ -323,3 +368,11 @@ results = run(suite(~isHW));
 - **Negative tolerances**: `verifyLessThan(testCase,x,0.01*median(dTheta))`
   always fails for negative data (e.g. `unwrap(atan2(...))` on a clockwise
   path); wrap the tolerance in `abs(...)`.
+- **Double-quoted `sprintf` returns a string scalar, not char.**
+  `sprintf("select name='%s'", x)` produces a string; concatenating it with
+  `char(10)`/`newline` then passing to `unicode2native` throws *"First argument
+  must be a text scalar"*, and `java.io.OutputStream.write` expects int8 bytes.
+  Use single-quoted format strings or `char(cmd)` before concatenation.
+- **A Java `Socket` cannot retry `connect()` after a failed attempt.** In a
+  wait-for-port loop construct a new `java.net.Socket()` on every iteration;
+  reusing one that threw leaves it closed/unusable.

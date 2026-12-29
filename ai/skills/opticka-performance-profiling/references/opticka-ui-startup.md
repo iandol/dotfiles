@@ -176,6 +176,63 @@ layout/code and as an oracle for restoring widget values, but those files are un
 generated artifacts; do not replace the repo `.mlapp` with them without checking minimum
 MATLAB release compatibility.
 
+## CageLab.mlapp (same App Designer startup failure modes)
+
+`~/Code/CageLab-Code/CageLab.mlapp` is another App Designer app (~463 components,
+75-entry `uiPrefsList`) with the same startup/close issues. Measured on Xvfb R2026b
+in a fresh process: startup **41.3 s cold / 25.8 s warm -> 9.5 s cold / 3.1 s warm**;
+`loadPrefs` **19.5 s -> 0.07-0.12 s**; `savePrefs` **3.69 s -> 0.14 s** (close request
+0.62 s).
+
+- `loadPrefs` looped `fieldnames(app)` (~470 component/private properties) and called
+  `ispref('cagelab',name)` + `getpref('cagelab',name)` for every property. Read the
+  group once (`allPrefs = getpref('cagelab')`) and loop `fieldnames(allPrefs)`;
+  preserve the widget-type switch and `isprop(app, prfname)` guard.
+- `savePrefs` called `setpref` per widget. Collect `prefKeys`/`prefVals` and do one
+  `setpref('cagelab', prefKeys, prefVals)` after `rmpref('cagelab')`. Verified
+  round-trip: all 54 persisted keys/values unchanged after close request.
+- `startupFcn` called `addOptickaToPath()` unconditionally. Guard on
+  `isempty(which('optickaCore')) || isempty(which('jzmqConnection')) ||
+  isempty(which('screenManager'))` so already-configured MATLAB sessions skip the
+  path scan/save (~0.5 s warm, more cold).
+- `checkStatus()` contained `drawnow limitrate`; at startup it cost 4.3 s profiled
+  because it flushes the 463-component UI. Removing it leaves the status lamp Color
+  change to repaint when the callback returns; `status.getStatus` HTTP remains
+  ~0.4 s/call profiled. Search callback chains reached from `startupFcn` for this,
+  not only the startup function body.
+- Remaining warm time (~3.1 s) is mostly App Designer `createComponents` (~2 s) plus
+  startupFcn setup/network; cold adds first-time web canvas/Java framework cost.
+
+### CageLab appModel layout and rebuild
+
+`appdesigner/appModel.mat` has variables `appData`, `code`, `components`, but the code
+containers differ from a multi-line editable section:
+
+- `code.EditableSectionCode` is **one source line per cell** (476 cells) covering
+  custom methods only: `loadPrefs` cells 170-229, `savePrefs` 232-264,
+  `checkStatus` 450-466 (indices include signature and closing `end`). Replace exact
+  contiguous ranges from bottom to top. Do not assume one section is one method.
+- `code.Callbacks` is a 1x43 struct array `Name`/`Code`, where `Code` is a cell row of
+  body lines **without** signature/`end` (`IPAddressValueChanged` etc.).
+- `code.StartupCallback` has `Name='startupFcn'` and `Code` = cell row of body lines
+  without signature/`end` (adding the path guard grows 84 -> 87 lines).
+- `createComponents` is generated from `components` and is not in EditableSectionCode;
+  do not hand-edit it in `document.xml` alone.
+- Patch both `matlab/document.xml` CDATA (full class text) and the corresponding
+  `appModel.mat` cells; line counts must match (`splitlines`/regexp split of files
+  written without a trailing newline can differ by one). Save `appModel_new.mat` with
+  `save(...,'-struct','L')`, then rezip preserving every `ZipInfo` field. Verify by
+  extracting the new `.mlapp` / loading it in a fresh Xvfb process and checking the
+  Load Prefs timing and pref values against the baseline log (`name «value»` pairs).
+
+### Benchmarking CageLab app startup with timers
+
+`statusTimer` is a private property, so an external bench script cannot stop it.
+`delete(app)` leaves the timer running; it can fire during a later profiled startup in
+the same process and pollute the profile with a sibling `checkStatus`/TimerFcn call.
+Benchmark one app per fresh process, or close via the figure close request (which stops
+the timer and saves prefs); back up `matlabprefs.mat` before and restore after.
+
 ## Remaining levers not yet changed
 
 - `getScreenVals` cold 2.12-2.2 s is dominated by cold construction of the

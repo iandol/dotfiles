@@ -348,6 +348,38 @@ frame dispatch trap and the H.264 two-frame seek offset are in
 Constant-speed motion along a curve needs arc-length resampling, closed-loop
 frame counts, and cusp-aware tests. See `references/path-animation-maths.md`.
 
+## Communication and IO managers (LSL, device backends)
+
+A manager wrapping an external acquisition/IO library (LSL, serial, reward,
+stimulator) lives in `communication/`, inherits `optickaCore`, and implements
+the strobe/IO contract that `runExperiment.configureIO` binds to: `open`,
+`close`, `prepareStrobe`, `sendStrobe`, `triggerStrobe`, `resetStrobe`. Add it
+to `ioManager.get.type` and a `strobe.device` branch in
+`core/runExperiment.m`; default the stream/output name from the experiment
+`name` when there is one so two rigs on one network cannot collide.
+
+- **Check the external dependency in the constructor**, not at first use:
+  locate the toolbox entry point (`exist('lsl_loadlib','file')`, mex on path)
+  and throw a class-ID error with the install hint
+  (`ClassName:missingDependency`). Optional sibling toolboxes are added in
+  `addOptickaToPath` as both root and `bin/` when they ship mex + a shared
+  library (liblsl-Matlab).
+- **Namespace names and source IDs away from other toolboxes.** Never reuse
+  Titta's `Tobii_*` stream names or `TittaLSL:Tobii_*` source IDs (its receiver
+  rejects anything else); prefix Opticka streams (`Opticka` or the session name)
+  and generate IDs as `Opticka:<stream>@<uuid>`.
+- **One copy of a shared native library per process.** Two LSL bindings loading
+  their own liblsl map two libraries into MATLAB and break discovery/timing;
+  when TittaLSL is on the path, load liblsl through a temp shim symlinked to
+  Titta's library so every mex maps the same file.
+- **No per-frame timers in the display loop.** Buffer received samples and drain
+  them from the task loop (`peek`/`consume` by count or time range); make
+  timer-driven reception opt-in.
+
+liblsl-Matlab build/API quirks, the TittaLSL evaluation, and the LSLManager API
+and Titta-compatible 37-channel gaze layout are in
+`references/labstreaminglayer.md`.
+
 ## Rigid-body physics demos
 
 A dyntest-style playground (many bodies, static obstacles, keyboard control of

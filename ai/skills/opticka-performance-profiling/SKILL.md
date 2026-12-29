@@ -1,6 +1,6 @@
 ---
 name: opticka-performance-profiling
-description: "Use when profiling Opticka/PTB task performance."
+description: "Use when profiling Opticka/CageLab .mlapp UI or PTB tasks."
 version: 1.0.0
 author: Hermes Agent
 license: MIT
@@ -24,7 +24,7 @@ How to measure and improve frame-time performance of Opticka experiments
 - You are asked to review an existing performance branch rather than implement it
 - A task degrades over a long session (clean at the start, frame drops later)
 - You need to run `optickaBehaviourTest.m` / `optickaTest.m` unattended in `matlab -batch`
-- The user asks to profile or speed up Opticka GUI startup, or to edit code inside `ui/opticka_ui.mlapp`
+- The user asks to profile or speed up Opticka or CageLab GUI startup, or to edit code inside `ui/opticka_ui.mlapp` or `~/Code/CageLab-Code/CageLab.mlapp`
 
 Not for: writing Opticka unit/trace tests (use `matlab-tests-opticka`), or authoring new
 state-machine protocols (use `opticka-core-protocols`).
@@ -140,6 +140,14 @@ See `references/opticka-protocol-load.md` for measured numbers, the
 source-comment parser cache, buildTable level cache, load-only measuring recipe
 and App Designer callback edit recipe.
 
+The same App Designer startup issues affect `~/Code/CageLab-Code/CageLab.mlapp`
+(~463 components): `loadPrefs` looping `fieldnames(app)` with per-key
+`ispref`/`getpref` cost 19.5 s, `drawnow limitrate` in `checkStatus` cost 4.3 s
+profiled, and `addOptickaToPath` ran every startup. Batching prefs, removing that
+drawnow and guarding the path check cut 41.3/25.8 s (cold/warm) to 9.5/3.1 s,
+and close `savePrefs` from 3.7 s to 0.14 s. Its per-line `appModel.mat` layout
+and verification recipe are in `references/opticka-ui-startup.md` (CageLab section).
+
 - Benchmark full UI startup with `xvfb-run -a matlab -batch "addpath('ui'); run('script')"`.
   The MATLAB MCP session is Java-headless (empty `DISPLAY`), so `SplashScreen` throws
   `HeadlessException` there even though `uifigure` works; the batch/Xvfb path is the UI path.
@@ -147,9 +155,17 @@ and App Designer callback edit recipe.
   `savePrefs` write immediately to `~/.matlab/<release>/matlabprefs.mat`, shared by the MCP
   session and the desktop. Back up that `.mat` first (scratch copy) and test new pref code
   against a throwaway group name, not the live `opticka` group.
-- `ispref('opticka',name)` and `getpref('opticka',name)` each reload the whole prefs file
-  (~38 ms/call; 139 calls cost 5.3 s at startup). Read once with `getpref('opticka')` into a
-  struct, and batch writes with `setpref('opticka', prefKeys, prefVals)` using cell arrays.
+- `ispref(group,name)` and `getpref(group,name)` each reload the whole prefs file
+  (~38 ms/call; 139 calls cost 5.3 s at Opticka startup). Read the group once with
+  `getpref(group)` into a struct and loop `fieldnames(allPrefs)` — never `fieldnames(app)`,
+  which includes all 460+ components/private props (CageLab's such loop cost 19.5 s).
+  Batch writes with `setpref(group, prefKeys, prefVals)` using cell arrays (CageLab
+  savePrefs 3.7 s -> 0.14 s).
+- A blocking `drawnow` or `drawnow limitrate` anywhere in a startup call chain flushes
+  and paints the whole App Designer UI. In CageLab `checkStatus()` (called from
+  `IPAddressValueChanged` during startup) `drawnow limitrate` cost 4.3 s profiled;
+  removing it kept the status lamp repainting on callback return. Search the whole
+  startup call chain for drawnow, not only the startup function itself.
 - `rendererinfo()` costs ~8 s on a cold session even on a GPU-backed X display (it spins up
   a hidden web canvas); it is informational only here and `computer.gpu` is never read in
   the repo. Do not call it during UI startup; keep the field empty if compatibility matters.
