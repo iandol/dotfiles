@@ -222,7 +222,6 @@ cmds:if-external nvim {
 
 #cmds:if-external herdr { eval (cmds:cached-code herdr herdr completion elvish) } # tmux alternative
 #cmds:if-external uv { eval (cmds:cached-code uv uv generate-shell-completion elvish) } # python manager
-cmds:if-external rotz { eval (cmds:cached-code rotz rotz completions elvish) } # dotfile namager
 cmds:if-external dua { eval (cmds:cached-code dua dua completions elvish) } # disk usage analyzer
 cmds:if-external mihomosh { eval (cmds:cached-code mihomosh mihomosh shell-completion elvish) } # mihomo shell
 #cmds:if-external procs { eval (procs --gen-completion-out elvish | slurp ) } # process viewer #in carapace

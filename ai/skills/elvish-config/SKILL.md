@@ -131,7 +131,7 @@ Startup order:
 8. Ghostty integration (guarded by `$E:TERM == xterm-ghostty`).
 9. Lua paths.
 10. Misc integrations: `fd`/`fzf` env, `EDITOR`/`VISUAL` (nvim or vim), cached completions
-    for `rotz`, `dua`, `mihomosh`, `zoxide`; `python:deactivate`.
+    for `dua`, `mihomosh`, `zoxide`; `python:deactivate`.
 11. General environment (`PAPERSIZE`, `PROCESSOR`, `PLATFORM`).
 12. **Carapace** (`CARAPACE_BRIDGES="bash,zsh"`, `CARAPACE_EXCLUDES="systemctl,x"`,
     `CARAPACE_MERGEFLAGS=1`, `eval (carapace _carapace elvish | slurp)` via `cached-code`).
@@ -148,7 +148,7 @@ Startup order:
 
 ### Generated-code cache and Carapace overlap
 
-`cmds:cached-code` caches generated integration code — completions from `rotz`, `dua`,
+`cmds:cached-code` caches generated integration code — completions from `dua`,
 `mihomosh`, `zoxide`, `mise`, Carapace, plus Starship's prompt init — under
 `$XDG_CACHE_HOME/elvish/completions` (default `~/.cache/elvish/completions`), one
 `<tool>.elv` per tool. Freshness keys on the resolved binary's mtime (`os:stat` has no mtime
