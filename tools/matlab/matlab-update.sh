@@ -16,4 +16,4 @@ if [ -z "$mise_bin" ]; then
   exit 127
 fi
 
-exec "$mise_bin" run matlab-update
+exec "$mise_bin" run matlab:update

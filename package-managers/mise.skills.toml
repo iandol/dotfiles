@@ -12,8 +12,8 @@
 #   ~/.config/mise/miserc.local.toml:
 #     env = ["hidpi", "skills"]
 #
-#   mise run skills-enable    # adds "skills" to miserc.local.toml
-#   mise run skills-disable   # removes it (then: mise skills sync --global --prune)
+#   mise run skills:enable    # adds "skills" to miserc.local.toml
+#   mise run skills:disable   # removes it (then: mise skills sync --global --prune)
 #
 # How it loads: bootstrap/mise.toml symlinks this file into the global config
 # dir as ~/.config/mise/config.skills.toml; mise reads `config.<env>.toml` only
@@ -28,9 +28,9 @@
 # root OpenCode reads natively and Hermes reads via `skills.external_dirs`.
 # GitHub skills carry no `ref` (default branch, rolled by `mise skills upgrade`
 # / `mise upgrade`; minimum_release_age still applies). The MATLAB toolkit is
-# pinned to a MATK-* tag; `mise run matlab-update` bumps the version/ref here.
+# pinned to a MATK-* tag; `mise run matlab:update` bumps the version/ref here.
 #
-# Careful: matlab-update rewrites EVERY `ref = "..."` line in this file to the
+# Careful: matlab:update rewrites EVERY `ref = "..."` line in this file to the
 # new MATK tag — keep rolling skills written without a `ref` line.
 #
 # Add a MATLAB skill group: add [skills.<name>] entries (one per skill
@@ -94,7 +94,7 @@ source = "github:firecrawl/skills"
 path = "skills/core/firecrawl-research-index"
 
 # ------------------------------------------------------------
-# MATLAB Agentic Toolkit — 22 skills (pinned tag; see matlab-update task)
+# MATLAB Agentic Toolkit — 22 skills (pinned tag; see matlab:update task)
 # ------------------------------------------------------------
 [skills.matlab-create-live-script]
 source = "github:matlab/matlab-agentic-toolkit"

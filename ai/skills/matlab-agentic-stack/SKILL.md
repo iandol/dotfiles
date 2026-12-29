@@ -149,7 +149,7 @@ would only be a config writer for those other agents.
   `~/.local/bin/matlab-mcp-server` otherwise runs while `mise which` still prints
   the new install path (seen on the mac: `mise which` said 0.17.0, `--version`
   said 0.16.2).
-- **Agent entries must point at the mise shim, not a copied binary.** `matlab-update`
+- **Agent entries must point at the mise shim, not a copied binary.** `matlab:update`
   only rewrites the mise bundle; if `mcp_servers.matlab.command` in `~/.hermes/config.yaml`
   or the `matlab` server in `~/.config/opencode/opencode.json` names a copied
   `~/.local/bin/matlab-mcp-server`, that copy stays frozen at whatever version was
@@ -196,8 +196,8 @@ would only be a config writer for those other agents.
 Use the dotfiles task; it is the single source of truth for both versions:
 
 ```bash
-mise run matlab-update              # bump MCP + skills, sync, verify
-MATLAB_UPDATE_CHECK=1 mise run matlab-update   # report only; exit 1 if stale
+mise run matlab:update              # bump MCP + skills, sync, verify
+MATLAB_UPDATE_CHECK=1 mise run matlab:update   # report only; exit 1 if stale
 ```
 
 The task resolves the latest MCP release with `mise latest` (git tags as the
@@ -211,13 +211,13 @@ to run on hosts where the `skills` config environment is not selected. It leaves
 the dotfiles change uncommitted so the bump is reviewable. No `gh` login is
 needed on the host (the mac is unauthenticated).
 
-Schedule it with `mise run matlab-schedule`, which installs a weekly Sunday
+Schedule it with `mise run matlab:schedule`, which installs a weekly Sunday
 03:00 job with the native scheduler: a systemd user timer on Linux
 (`tools/matlab/matlab-update.{service,timer}`, `Persistent=true`) or a launchd
 LaunchAgent on macOS (`org.ian.matlab-update.plist`, log at
 `~/Library/Logs/matlab-update.log`). Both call
 `tools/matlab/matlab-update.sh`, which locates mise itself. Remove it with
-`mise run matlab-unschedule`.
+`mise run matlab:unschedule`.
 
 Manual fallback:
 

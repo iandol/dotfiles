@@ -120,75 +120,40 @@ herdr = "latest"
 # mise tasks
 # ------------------------------------------------------------
 
-[tasks.dotfiles-bootstrap]
-description = "Run full mise bootstrap (update mise, upgrade tools, apply/prune dotfiles)"
-run = "cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --update --upgrade --force-dotfiles --prune-dotfiles -y"
+# Long task bodies live under ~/.dotfiles/tools/ and are called by absolute
+# path: the global config is symlinked from ~/.config/mise, so relative task
+# scripts would resolve against the wrong config root. Namespaced task names
+# (`area:verb`) keep `mise tasks ls` grouped; the old flat names remain as
+# aliases for existing callers (e.g. tools/matlab/matlab-update.sh).
 
-[tasks.dotfiles-relink]
+[tasks."dotfiles:bootstrap"]
+alias = "dotfiles-bootstrap"
+description = "Run full mise bootstrap (update mise, upgrade tools, apply/prune dotfiles)"
+run = '''cd ~/.dotfiles/bootstrap && mise bootstrap --self-update --update --upgrade --force-dotfiles --prune-dotfiles -y'''
+
+[tasks."dotfiles:relink"]
+alias = "dotfiles-relink"
 description = "Re-apply dotfiles symlinks and show drift (mise dot)"
-run = "cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status --verbose"
+run = '''cd ~/.dotfiles/bootstrap && mise dot apply && mise dot status --verbose'''
 
 # Agent skills (ArtCraft, drawio, find-skills, firecrawl, MATLAB Agentic Toolkit).
 # Everything is declared in mise.skills.toml and loads only when this host
 # selects the `skills` config environment: `env = ["hidpi", "skills"]` in
 # ~/.config/mise/miserc.local.toml. These tasks toggle / apply it.
-[tasks.skills-enable]
+[tasks."skills:enable"]
+alias = "skills-enable"
 description = "Select the `skills` config environment on this host (adds it to miserc.local.toml)"
-run = '''
-set -eu
-cfg="${XDG_CONFIG_HOME:-$HOME/.config}/mise/miserc.local.toml"
-mkdir -p "$(dirname "$cfg")"
-python3 - "$cfg" <<'PY'
-import re, sys, pathlib
-p = pathlib.Path(sys.argv[1])
-text = p.read_text() if p.exists() else ""
-m = re.search(r'(?m)^env\s*=\s*\[([^\]]*)\]', text)
-if m:
-    items = [s.strip().strip("\"'") for s in m.group(1).split(",") if s.strip()]
-    if "skills" in items:
-        print("skills environment already selected in", p)
-    else:
-        items.append("skills")
-        p.write_text(text[:m.start()] + "env = [" + ", ".join(f'"{i}"' for i in items) + "]" + text[m.end():])
-        print('added "skills" to', p)
-else:
-    sep = "" if not text or text.endswith("\n") else "\n"
-    p.write_text(text + sep + 'env = ["skills"]\n')
-    print('wrote env = ["skills"] to', p)
-PY
-'''
+run = '''sh "$HOME/.dotfiles/tools/skills/enable.sh"'''
 
-[tasks.skills-disable]
+[tasks."skills:disable"]
+alias = "skills-disable"
 description = "Deselect the `skills` config environment on this host (removes it from miserc.local.toml)"
-run = '''
-set -eu
-cfg="${XDG_CONFIG_HOME:-$HOME/.config}/mise/miserc.local.toml"
-python3 - "$cfg" <<'PY'
-import pathlib, re, sys
-p = pathlib.Path(sys.argv[1])
-if not p.exists():
-    print("no", p, "- skills environment not selected")
-    raise SystemExit(0)
-text = p.read_text()
-m = re.search(r'(?m)^env\s*=\s*\[([^\]]*)\]', text)
-if not m:
-    print("skills environment not selected in", p)
-    raise SystemExit(0)
-items = [s.strip().strip("\"'") for s in m.group(1).split(",") if s.strip()]
-if "skills" not in items:
-    print("skills environment not selected in", p)
-    raise SystemExit(0)
-items.remove("skills")
-line = "env = [" + ", ".join(f'"{i}"' for i in items) + "]" if items else "env = []"
-p.write_text(text[:m.start()] + line + text[m.end():])
-print('removed "skills" from', p)
-print("hint: run 'mise skills sync --global --prune' to remove the skill links from ~/.agents/skills")
-PY
-'''
+run = '''sh "$HOME/.dotfiles/tools/skills/disable.sh"'''
 
-[tasks.skills-install]
+[tasks."skills:install"]
+alias = "skills-install"
 description = "Install the skills env (enables it, then mise install; skills auto-sync)"
-depends = ["skills-enable"]
+depends = ["skills:enable"]
 run = '''
 set -eu
 # Parent mise exports MISE_ENV with the environments selected before
@@ -198,192 +163,30 @@ printf 'skills declared: %s\n' "$(env -u MISE_ENV mise skills ls | awk '$1 != "m
 '''
 
 # The MATLAB Agentic Toolkit (MCP server + 22 skills) is part of the skills env:
-# `mise run skills-install` installs it; `mise run matlab-update` bumps the pins.
-
-[tasks.matlab-update]
+# `mise run skills:install` installs it; `mise run matlab:update` bumps the pins.
+[tasks."matlab:update"]
+alias = "matlab-update"
 description = "Update the MATLAB MCP server and toolkit skills to the latest releases"
-run = '''
-set -eu
-# `mise run` does not guarantee mise itself is on PATH (macOS launchd/ssh).
-# Append, don't prepend: mise's tool shims must stay first or a stale
-# /usr/local/bin/matlab-mcp-server shadows the configured version.
-PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
-export PATH
-bundle="$HOME/.dotfiles/package-managers/mise.skills.toml"
-catalog="$HOME/.local/share/matlab-agentic/toolkit/tools-catalog/matlab-core"
-[ -f "$bundle" ] || { echo "missing $bundle" >&2; exit 1; }
-mise config ls 2>/dev/null | grep -q 'config\.skills\.toml' || {
-  echo "skills config environment is not selected on this host; nothing to update."
-  exit 0
-}
+run = '''sh "$HOME/.dotfiles/tools/matlab/update-toolkit.sh"'''
 
-# `mise latest` honours minimum_release_age; git tags are the no-auth fallback.
-mcp_latest=$(mise latest github:matlab/matlab-mcp-server 2>/dev/null || true)
-if [ -z "$mcp_latest" ]; then
-  mcp_latest=$(git ls-remote --tags --refs https://github.com/matlab/matlab-mcp-server.git 'v*' 2>/dev/null \
-    | awk '{ sub("refs/tags/v", "", $2); print $2 }' \
-    | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
-    | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)
-fi
-skill_ref=$(git ls-remote --tags --refs https://github.com/matlab/matlab-agentic-toolkit.git 'MATK-*' 2>/dev/null \
-  | awk '{ sub("refs/tags/", "", $2); print $2 }' \
-  | sort | tail -1)
-
-mcp_cur=$(python3 - "$bundle" <<'PY'
-import re, sys
-m = re.search(r'"github:matlab/matlab-mcp-server"\s*=\s*\{[^\n]*?version\s*=\s*"([^"]+)"', open(sys.argv[1]).read())
-print(m.group(1) if m else "")
-PY
-)
-skill_cur=$(python3 - "$bundle" <<'PY'
-import re, sys
-refs = sorted(set(re.findall(r'(?m)^ref = "([^"]+)"$', open(sys.argv[1]).read())))
-print("|".join(refs))
-PY
-)
-if [ -z "$mcp_latest" ] || [ -z "$skill_ref" ] || [ -z "$mcp_cur" ] || [ -z "$skill_cur" ]; then
-  echo "could not determine current or latest versions" >&2
-  exit 1
-fi
-
-echo "MCP server: $mcp_cur -> $mcp_latest"
-echo "toolkit:    $skill_cur -> $skill_ref"
-
-if [ "${MATLAB_UPDATE_CHECK:-0}" = "1" ]; then
-  if [ "$mcp_cur" = "$mcp_latest" ] && [ "$skill_cur" = "$skill_ref" ]; then
-    echo "up to date"
-    exit 0
-  fi
-  echo "update available"
-  exit 1
-fi
-
-changed=0
-if [ "$mcp_cur" != "$mcp_latest" ]; then
-  python3 - "$bundle" "$mcp_latest" <<'PY'
-import re, sys
-path, version = sys.argv[1], sys.argv[2]
-text = open(path).read()
-new = re.sub(
-    r'("github:matlab/matlab-mcp-server"\s*=\s*\{[^\n]*?version\s*=\s*")[^"]+(")',
-    lambda m: m.group(1) + version + m.group(2),
-    text,
-)
-new = re.sub(
-    r'(#\s+tool\s+github:matlab/matlab-mcp-server )\S+',
-    lambda m: m.group(1) + version,
-    new,
-)
-open(path, "w").write(new)
-PY
-  changed=1
-fi
-
-if [ "$skill_cur" != "$skill_ref" ]; then
-  python3 - "$bundle" "$skill_ref" <<'PY'
-import re, sys
-path, ref = sys.argv[1], sys.argv[2]
-text = open(path).read()
-text = re.sub(r'(?m)^ref = "[^"]+"$', 'ref = "' + ref + '"', text)
-text = re.sub(r'(#\s+skills \d+ skills of )\S+', lambda m: m.group(1) + ref, text)
-open(path, "w").write(text)
-PY
-  # mise only stores skill directories, so refresh the MCP tools catalog too.
-  if [ -d "$(dirname "$catalog")" ]; then
-    tmp=$(mktemp -d)
-    trap 'rm -r "$tmp"' EXIT
-    git clone --quiet --depth 1 --branch "$skill_ref" \
-      https://github.com/matlab/matlab-agentic-toolkit.git "$tmp/toolkit"
-    [ -f "$tmp/toolkit/tools-catalog/matlab-core/tools.json" ] || {
-      echo "tools catalog missing from toolkit $skill_ref" >&2
-      exit 1
-    }
-    python3 - "$tmp/toolkit/tools-catalog/matlab-core" "$catalog" <<'PY'
-import os, shutil, sys
-src, dst = sys.argv[1], sys.argv[2]
-if os.path.isdir(dst):
-    shutil.rmtree(dst)
-shutil.copytree(src, dst)
-PY
-  fi
-  changed=1
-fi
-
-# Always converge installed state, including after a git pull that changed pins.
-# skills auto_sync (settings.skills) re-links changed skill dirs after install.
-mise install
-
-mise which matlab-mcp-server
-matlab-mcp-server --version
-printf 'skills declared: %s\n' "$(mise skills ls | awk '$1 != "mise"' | wc -l)"
-printf 'skills commit:   %s\n' "$(mise skills ls | awk '$1 != "mise" {print $3}' | sort -u | tr '\n' ' ')"
-if [ -f "$catalog/VERSION" ]; then
-  printf 'toolkit catalog version: %s (reinstall its .mltbx when this changes)\n' \
-    "$(awk 'NF && $1 !~ /^#/ { v=$1 } END { print v }' "$catalog/VERSION")"
-fi
-if [ "$changed" = "1" ] && ! git -C "$HOME/.dotfiles" diff --quiet -- package-managers/mise.skills.toml; then
-  echo "dotfiles changed: review and commit package-managers/mise.skills.toml"
-fi
-echo "Restart the Hermes gateway or run /reload-mcp to use the new server."
-'''
-
-[tasks.matlab-schedule]
+[tasks."matlab:schedule"]
+alias = "matlab-schedule"
 description = "Install the weekly MATLAB update scheduler (systemd timer or launchd agent)"
 run = '''sh "$HOME/.dotfiles/tools/matlab/install-scheduler.sh"'''
 
-[tasks.matlab-unschedule]
+[tasks."matlab:unschedule"]
+alias = "matlab-unschedule"
 description = "Remove the weekly MATLAB update scheduler"
 run = '''sh "$HOME/.dotfiles/tools/matlab/uninstall-scheduler.sh"'''
 
 # MATLAB Package Manager (mpm): installs MATLAB, toolboxes and support packages
 # from the command line. Independent of the agentic toolkit above — not run by
-# matlab-install. MathWorks ships one rolling binary per platform, so the task
+# skills:install. MathWorks ships one rolling binary per platform, so the task
 # refreshes it rather than pinning a version.
-[tasks.mpm-install]
+[tasks."matlab:mpm-install"]
+alias = "mpm-install"
 description = "Download/refresh the MATLAB Package Manager (mpm) into ~/.local/bin"
-run = '''
-set -eu
-case "$(uname -s)-$(uname -m)" in
-  Linux-x86_64)  url="https://www.mathworks.com/mpm/glnxa64/mpm" ;;
-  Darwin-arm64)  url="https://www.mathworks.com/mpm/maca64/mpm" ;;
-  Darwin-x86_64) url="https://www.mathworks.com/mpm/maci64/mpm" ;;
-  *)
-    echo "no mpm URL for $(uname -s)-$(uname -m); get it from https://www.mathworks.com/products/mpm.html" >&2
-    exit 1
-    ;;
-esac
-
-dest="$HOME/.local/bin/mpm"
-etag="$HOME/.local/bin/.mpm.etag"
-mkdir -p "$(dirname "$dest")"
-
-# HEAD first: mpm is ~73 MB, so skip the download when the ETag is unchanged.
-remote="$(curl -fsSL -I "$url" 2>/dev/null | tr -d '\r' | sed -n 's/^[Ee][Tt][Aa][Gg]: //p' | tail -n 1)"
-if [ -x "$dest" ] && [ -n "$remote" ] && [ -f "$etag" ] && [ "$(cat "$etag")" = "$remote" ]; then
-  echo "mpm already current: $("$dest" --version 2>/dev/null | sed -n '1p')"
-else
-  tmp="$(mktemp)"
-  trap 'rm -f "$tmp"' EXIT
-  echo "downloading $url"
-  curl -fsSL -o "$tmp" "$url" || { echo "download failed: $url" >&2; exit 1; }
-  chmod 755 "$tmp"
-  # A wrong platform URL yields an HTML error page; insist on a working --version.
-  ver="$("$tmp" --version 2>&1 | sed -n '1p')" || ver=""
-  case "$ver" in
-    *"Package Manager"*) ;;
-    *) echo "downloaded file is not a working mpm ($url): ${ver:-no output}" >&2; exit 1 ;;
-  esac
-  old="none"
-  [ -x "$dest" ] && old="$("$dest" --version 2>/dev/null | sed -n '1p')"
-  mv "$tmp" "$dest"
-  trap - EXIT
-  echo "installed $dest: $ver (was: $old)"
-  [ -n "$remote" ] && printf '%s\n' "$remote" > "$etag"
-fi
-
-command -v mpm >/dev/null || echo "warning: ~/.local/bin is not on PATH here; call $dest directly"
-command -v unzip >/dev/null || echo "warning: unzip is required by 'mpm install'; sudo apt install unzip"
-'''
+run = '''sh "$HOME/.dotfiles/tools/matlab/mpm-install.sh"'''
 
 # macOS: /usr/libexec/java_home only scans Apple's JVM directories, so a
 # mise-installed JDK is invisible to it — and java_home exits 1 when nothing is
@@ -391,137 +194,61 @@ command -v unzip >/dev/null || echo "warning: unzip is required by 'mpm install'
 # java_home, IDEs and MATLAB's "system" search can see it. Set
 # MISE_JAVA_REGISTER_SYSTEM=1 to write to /Library/Java/JavaVirtualMachines
 # instead (needs sudo; visible to all users).
-[tasks.java-register]
+[tasks."java:register"]
+alias = "java-register"
 description = "Register mise's JDK with macOS java_home (MISE_JAVA_REGISTER_SYSTEM=1 for /Library)"
-run = '''
-set -eu
+run = '''sh "$HOME/.dotfiles/tools/java/register.sh"'''
 
-mode="user"
-[ "${MISE_JAVA_REGISTER_SYSTEM:-0}" = "1" ] && mode="system"
-
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "java-register: macOS only — nothing to do"
-  exit 0
-fi
-
-jdk="$(mise where java 2>/dev/null || true)"
-if [ -z "$jdk" ] || [ ! -d "$jdk" ]; then
-  echo "java-register: mise has no java tool here; set one with 'mise use -g java@25'" >&2
-  exit 1
-fi
-
-# Normalise to the .jdk bundle root (the directory containing Contents/).
-case "$jdk" in
-  */Contents/Home) bundle="${jdk%/Contents/Home}" ;;
-  *)               bundle="$jdk" ;;
-esac
-home="$bundle/Contents/Home"
-if [ ! -x "$home/bin/java" ]; then
-  echo "java-register: $jdk has no Contents/Home/bin/java (not a macOS .jdk bundle)" >&2
-  exit 1
-fi
-
-major="$(awk -F= '/^JAVA_VERSION=/{gsub(/"/, "", $2); split($2, v, "."); print v[1]; exit}' "$home/release" 2>/dev/null || true)"
-
-# Prefer mise's major-version alias (…/installs/java/25) so patch upgrades of
-# that major are picked up without re-running this task.
-src="$bundle"
-if [ -n "$major" ] && [ -d "$(dirname "$jdk")/$major/Contents" ]; then
-  src="$(dirname "$jdk")/$major"
-fi
-
-case "$mode" in
-  user)
-    base="$HOME/Library/Java/JavaVirtualMachines"
-    target="$base/mise-java.jdk"
-    mkdir -p "$target"
-    ;;
-  system)
-    base="/Library/Java/JavaVirtualMachines"
-    target="$base/mise-java.jdk"
-    sudo mkdir -p "$target"
-    ;;
-esac
-
-if [ -e "$target/Contents" ] && [ ! -L "$target/Contents" ]; then
-  echo "java-register: refusing to replace real directory $target/Contents" >&2
-  exit 1
-fi
-
-if [ -L "$target/Contents" ] && [ "$(readlink "$target/Contents")" = "$src/Contents" ]; then
-  echo "already registered: $target/Contents -> $src/Contents"
-else
-  if [ "$mode" = "system" ]; then
-    sudo rm -f "$target/Contents"
-    sudo ln -s "$src/Contents" "$target/Contents"
-  else
-    rm -f "$target/Contents"
-    ln -s "$src/Contents" "$target/Contents"
-  fi
-  echo "registered: $target/Contents -> $src/Contents"
-fi
-
-if [ -x /usr/libexec/java_home ]; then
-  echo
-  /usr/libexec/java_home -V 2>&1 | sed -n '1,8p'
-  if [ -n "$major" ]; then
-    found="$(/usr/libexec/java_home -v "$major" 2>/dev/null || true)"
-    [ -n "$found" ] && echo "java_home -v $major -> $found"
-  fi
-fi
-
-echo
-echo "MATLAB: pin this JDK per release (jenv \"system\" goes through java_home):"
-echo "  /Applications/MATLAB_R2026b.app/bin/matlab_jenv \"$home\""
-echo "The link pins one installation: re-run after 'mise upgrade java' unless"
-echo "the major-version alias was used."
-'''
-
-[tasks.elv-cache-clean]
+[tasks."elvish:cache-clean"]
+alias = "elv-cache-clean"
 description = "Clean the elvish eval cache"
 run = "rm -rf ~/.cache/elvish/completions"
 
 # Folder sync schedulers: install on the host that should run the sync job.
 # The task names say which OS they run on; guards keep them harmless elsewhere.
-[tasks.sync-install-macos]
+[tasks."sync:install-macos"]
+alias = "sync-install-macos"
 description = "macOS only: install the launchd agent that rsyncs from this Mac to the Ubuntu host"
 run = '''
 set -eu
 if [ "$(uname -s)" != "Darwin" ]; then
-  echo "sync-install-macos: macOS only — nothing to do"
+  echo "sync:install-macos: macOS only — nothing to do"
   exit 0
 fi
 bash "$HOME/.dotfiles/tools/sync/install-macos.sh"
 '''
 
-[tasks.sync-install-ubuntu]
+[tasks."sync:install-ubuntu"]
+alias = "sync-install-ubuntu"
 description = "Linux only: install the systemd user timer that rsyncs from this host to the Mac"
 run = '''
 set -eu
 if [ "$(uname -s)" != "Linux" ]; then
-  echo "sync-install-ubuntu: Linux only — nothing to do"
+  echo "sync:install-ubuntu: Linux only — nothing to do"
   exit 0
 fi
 bash "$HOME/.dotfiles/tools/sync/install-ubuntu.sh"
 '''
 
-[tasks.sync-uninstall]
+[tasks."sync:uninstall"]
+alias = "sync-uninstall"
 description = "Remove the folder-sync scheduler installed on this host (launchd on macOS, systemd on Linux)"
 run = '''
 set -eu
 case "$(uname -s)" in
   Darwin) bash "$HOME/.dotfiles/tools/sync/uninstall-macos-launchd.sh" ;;
   Linux)  bash "$HOME/.dotfiles/tools/sync/uninstall-ubuntu-systemd-user.sh" ;;
-  *) echo "sync-uninstall: unsupported OS $(uname -s)" >&2; exit 1 ;;
+  *) echo "sync:uninstall: unsupported OS $(uname -s)" >&2; exit 1 ;;
 esac
 '''
 
-[tasks.snap-cache-clean]
+[tasks."snap:cache-clean"]
+alias = "snap-cache-clean"
 description = "Linux only: clean the snap cache to reclaim disk space"
 run = '''
 set -eu
 if [ "$(uname -s)" != "Linux" ] || ! command -v snap >/dev/null 2>&1; then
-  echo "snap-cache-clean: snap not available on this host — nothing to do"
+  echo "snap:cache-clean: snap not available on this host — nothing to do"
   exit 0
 fi
 sudo "$HOME/bin/snapcache.sh"
@@ -557,7 +284,7 @@ disable_backends = ["asdf", "vfox", "ubi"]
 # Agent skills (ArtCraft, drawio, find-skills, firecrawl, MATLAB Agentic Toolkit)
 # live in mise.skills.toml, symlinked as ~/.config/mise/config.skills.toml and
 # loaded only when this machine selects the `skills` config environment — see
-# that file and `mise run skills-enable` / `skills-disable`. Nothing
+# that file and `mise run skills:enable` / `skills:disable`. Nothing
 # skill-related is declared here, so hosts without the env install none of them.
 
 # ------------------------------------------------------------

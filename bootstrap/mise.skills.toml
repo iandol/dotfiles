@@ -2,7 +2,7 @@
 # Agent skills dotfiles — loaded only when the `skills` config env is selected
 # =============================================================================
 # Opt a host in with  env = ["hidpi", "skills"]  in
-# ~/.config/mise/miserc.local.toml (or `mise run skills-enable`).
+# ~/.config/mise/miserc.local.toml (or `mise run skills:enable`).
 #
 # The skills themselves are declared in package-managers/mise.skills.toml,
 # symlinked by bootstrap/mise.toml as ~/.config/mise/config.skills.toml and

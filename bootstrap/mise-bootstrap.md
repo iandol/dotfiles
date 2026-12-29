@@ -217,13 +217,13 @@ without `skills` fetch, link and install none of them.
 env = ["skills"]
 ```
 
-- `mise run skills-enable` — add `skills` to `miserc.local.toml` (idempotent).
-- `mise run skills-disable` — remove `skills` from `miserc.local.toml` (idempotent);
+- `mise run skills:enable` — add `skills` to `miserc.local.toml` (idempotent).
+- `mise run skills:disable` — remove `skills` from `miserc.local.toml` (idempotent);
   follow with `mise skills sync --global --prune` to unlink its skills from
   `~/.agents/skills`.
-- `mise run skills-install` — the above, then `mise install` (skills auto-sync into
+- `mise run skills:install` — the above, then `mise install` (skills auto-sync into
   `~/.agents/skills`). It also installs the MATLAB MCP server + 22 skills.
-- `mise run matlab-update` — bumps the MATLAB MCP version / MATK tag inside
+- `mise run matlab:update` — bumps the MATLAB MCP version / MATK tag inside
   `mise.skills.toml` and refreshes the copied tools catalog; no-ops on hosts
   without the env.
 - Skill-only dotfile links (drawio category symlink, `~/bin/search_papers.sh`)
