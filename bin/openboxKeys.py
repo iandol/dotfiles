@@ -94,6 +94,29 @@ def text_of(node: ElementTree.Element | None) -> str:
 	return (node.text or "").strip()
 
 
+def desktop_names(root: ElementTree.Element) -> list[str]:
+	"""Desktop names in index order from <desktops><names>."""
+	for node in root.iter():
+		if local_name(node.tag) != "desktops":
+			continue
+		for child in node:
+			if local_name(child.tag) == "names":
+				return [text_of(name) for name in child
+					if local_name(name.tag) == "name"]
+	return []
+
+
+def desktop_label(value: str, names: list[str]) -> str:
+	"""Resolve a desktop index (1-based) to its <names> entry."""
+	try:
+		index = int(value)
+	except ValueError:
+		return value
+	if 1 <= index <= len(names):
+		return names[index - 1]
+	return value
+
+
 def friendly_command(command: str) -> str:
 	lower = command.lower()
 	for needle, label in FRIENDLY:
@@ -129,7 +152,9 @@ def describe_key(key: str) -> str:
 	return DIGIT_CORNERS.get(base, "")
 
 
-def describe_actions(actions: list[ElementTree.Element], key: str) -> str:
+def describe_actions(actions: list[ElementTree.Element], key: str,
+		names: list[str] | None = None) -> str:
+	names = names or []
 	parts: list[str] = []
 	for action in actions:
 		# The interesting part is the name attribute: <action name="Close"/>.
@@ -142,9 +167,12 @@ def describe_actions(actions: list[ElementTree.Element], key: str) -> str:
 				action.find("execute"))
 			parts.append(friendly_command(command))
 		elif name == "GoToDesktop":
-			parts.append(f"desktop {text_of(action.find('to'))}")
+			parts.append(
+				f"desktop {desktop_label(text_of(action.find('to')), names)}")
 		elif name == "SendToDesktop":
-			parts.append(f"send window to desktop {text_of(action.find('to'))}")
+			parts.append(
+				"send window to desktop "
+				f"{desktop_label(text_of(action.find('to')), names)}")
 		elif name == "MoveResizeTo":
 			label = tile_label(action)
 			# On W-C-1..4 the digit already encodes the corner; prefer that.
@@ -167,7 +195,8 @@ def describe_actions(actions: list[ElementTree.Element], key: str) -> str:
 	return " + ".join(part for part in parts if part)
 
 
-def collect(keymap: ElementTree.Element) -> list[tuple[str, str]]:
+def collect(keymap: ElementTree.Element,
+		names: list[str] | None = None) -> list[tuple[str, str]]:
 	bindings: list[tuple[str, str]] = []
 	for keybind in keymap:
 		if local_name(keybind.tag) != "keybind":
@@ -175,9 +204,10 @@ def collect(keymap: ElementTree.Element) -> list[tuple[str, str]]:
 		key = keybind.get("key", "").strip()
 		if not key:
 			continue
+
 		actions = [child for child in keybind
 			if local_name(child.tag) == "action"]
-		bindings.append((key, describe_actions(actions, key)))
+		bindings.append((key, describe_actions(actions, key, names)))
 	return bindings
 
 
@@ -198,9 +228,10 @@ def load_bindings(path: str) -> list[tuple[str, str]]:
 		raise SystemExit(f"openboxKeys: cannot read {path}: {error}")
 	root = tree.getroot()
 	strip_namespaces(root)
+	names = desktop_names(root)
 	for node in root.iter():
 		if local_name(node.tag) == "keyboard":
-			bindings = collect(node)
+			bindings = collect(node, names)
 			if bindings:
 				return bindings
 	raise SystemExit(f"openboxKeys: no <keyboard> bindings in {path}")
