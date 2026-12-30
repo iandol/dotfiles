@@ -41,24 +41,25 @@ of git.
 
 ## Keyboard
 
-Super (`W`) is the modifier, like `$mod` in the i3 config. Press **W-s** (or W-F1) for
-this list from the live `rc.xml`; Enter replays the selected binding.
+Super (`W`) is the modifier, like `$mod` in the i3 config. Press
+**W-S-slash** (Super+?, or W-F1) for this list from the live `rc.xml`; Enter
+replays the selected binding.
 
 | keys                | action                                                    |
 | ------------------- | --------------------------------------------------------- |
 | `W-Return`          | kitty in `$HOME`                                          |
-| `W-d`, `W-S-space`  | rofi: apps / commands / windows in one list               |
+| `W-S-space`         | rofi: apps / commands / windows in one list               |
 | `W-r`               | rofi: run a command                                       |
-| `W-e`               | file manager (`xdg-open $HOME`)                           |
-| `W-a`               | desktop menu at the pointer                               |
-| `W-S-a`             | list every window on every desktop                        |
-| `W-s`, `W-F1`       | this keymap, in rofi                                      |
-| `W-q`, `W-S-q`      | close window (`Alt-F4` too)                               |
+| `W-S-o`             | file manager (`xdg-open $HOME`)                           |
+| `W-S-m`             | desktop menu at the pointer                               |
+| `W-S-v`             | list every window on every desktop                        |
+| `W-S-slash`, `W-F1` | this keymap, in rofi                                      |
+| `W-S-Delete`        | close window (`Alt-F4` too)                               |
 | `W-f`               | maximise / restore                                        |
 | `W-S-f`             | fullscreen                                                |
 | `W-c`               | titlebar on / off                                         |
 | `W-space`           | window menu                                               |
-| `W-S-d`             | show desktop                                              |
+| `W-z`               | show desktop                                              |
 | `W-S-t`             | sticky: show on all desktops                              |
 | `W-m` / `W-C-m`     | move / resize with the arrows, Enter to finish            |
 | `W-h` `W-j` `W-k` `W-l` | focus left / down / up / right                        |
@@ -68,15 +69,20 @@ this list from the live `rc.xml`; Enter replays the selected binding.
 | `W-S-hjkl`          | the same four halves on the home row                      |
 | `W-C-1` … `W-C-4`   | **tile**: top-left, top-right, bottom-left, bottom-right  |
 | `W-C-space`         | centre the window at 60%                                  |
-| `W-1` … `W-9`, `W-0`| switch desktop 1 … 10                                     |
-| `W-S-1` … `W-S-0`   | move the window to that desktop, stay here                |
+| `W-1` `W-2` `W-3`, `W-q` `W-w` `W-e`, `W-a` `W-s` `W-d` | switch desktop `1 2 3` / `Q W E` / `A S D` (3×3 grid, same as i3/sway and aerospace.toml) |
+| `W-S-` + any of those keys | move the window to that desktop, stay here         |
 | `W-comma` / `W-period` | previous / next desktop                                |
 | `W-S-c`             | reload `rc.xml` and `menu.xml`                            |
 | `W-S-r`             | restart Openbox, keeping windows                          |
 | `C-W-S-l`           | lock the screen (i3lock, same chord as i3)                |
-| `W-S-e`             | log out (asks first)                                      |
+| `W-S-Escape`        | log out (asks first)                                      |
 | `Print` / `W-Print` | flameshot: whole screen / select a region                 |
 | `XF86Audio*`        | volume, mute, mic mute, playerctl                        |
+
+Openbox numbers desktops 1–9 internally, in the order of `<desktops><names>`
+in `rc.xml`; the keys follow the desktop *names* (`W-q` is desktop 4, "Q"),
+the same labels i3 and sway use. Bindings that moved to make room for the
+grid carry a comment noting their old chord in `rc.xml`.
 
 Why halves are real: `MoveResizeTo` sets the window *frame* to a percentage of
 the monitor's **usable** area, so a half is exactly half of the space left by
@@ -94,7 +100,7 @@ window.
 
 ## Menu
 
-Right-clicking the background (or `W-a`) opens a small menu: Terminal,
+Right-clicking the background (or `W-S-m`) opens a small menu: Terminal,
 rofi, **Applications**, Places, Windows, System, Help.
 
 `Applications` is a *pipe menu*: Openbox runs `openbox-xdgmenu`, which reads

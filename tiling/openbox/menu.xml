@@ -108,7 +108,7 @@
 					<command>lxappearance</command>
 				</action>
 			</item>
-			<item label="Keyboard shortcuts (W-s)">
+			<item label="Keyboard shortcuts (W-S-slash)">
 				<action name="Execute">
 					<command>openboxKeys</command>
 				</action>
@@ -154,7 +154,7 @@
 
 		<!-- ================ Help ================ -->
 		<menu id="help-menu" label="Help">
-			<item label="Keybindings (W-s)">
+			<item label="Keybindings (W-S-slash)">
 				<action name="Execute">
 					<command>openboxKeys</command>
 				</action>

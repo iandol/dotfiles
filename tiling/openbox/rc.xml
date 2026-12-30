@@ -15,9 +15,10 @@
 	* Keep Openbox's own idioms (titlebars, a hierarchical menu, mouse
 	  binds), but make the keyboard the primary interface.
 	* The keymap mirrors the i3 config in ~/.dotfiles/tiling/i3config, so
-	  muscle memory carries over: Super+Return terminal, Super+d launcher,
-	  Super+{1..9,0} desktops, Super+{h,j,k,l} focus, Super+Shift+arrows to
-	  place a window, Super+Shift+q close.
+	  muscle memory carries over: Super+Return terminal, Super+Shift+space
+	  launcher, Super+{1,2,3,q,w,e,a,s,d} desktops (3x3 grid, the same as
+	  aerospace.toml), Super+{h,j,k,l} focus, Super+Shift+arrows to place a
+	  window, Super+Shift+Delete close, Super+Shift+Escape log out.
 	* Nothing machine-specific: every command is either an Openbox action
 	  or a program guarded in autostart. Optional programs (flameshot,
 	  playerctl, brightnessctl) simply do nothing if missing.
@@ -121,21 +122,21 @@
     </font>
   </theme>
   <desktops>
-    <!-- Ten desktops named like i3's: 1..9 then 0. Polybar's
+    <!-- Nine desktops named like i3's: the 3x3 grid 1 2 3 / Q W E / A S D
+		     (same as aerospace.toml and the i3/sway configs). Polybar's
 		     xworkspaces module shows these names in the bar. -->
-    <number>10</number>
+    <number>9</number>
     <firstdesk>1</firstdesk>
     <names>
       <name>1</name>
       <name>2</name>
       <name>3</name>
-      <name>4</name>
-      <name>5</name>
-      <name>6</name>
-      <name>7</name>
-      <name>8</name>
-      <name>9</name>
-      <name>0</name>
+      <name>Q</name>
+      <name>W</name>
+      <name>E</name>
+      <name>A</name>
+      <name>S</name>
+      <name>D</name>
     </names>
     <!-- Show the desktop name for 600 ms when switching. Set to 0 to
 		     disable the popup. -->
@@ -207,12 +208,8 @@
     </keybind>
     <!-- rofi in "combi" mode: type to filter apps, run commands and
 		     switch windows in one list. This replaces the buried
-		     Applications menu as the normal way to start things. -->
-    <keybind key="W-d">
-      <action name="Execute">
-        <command>rofi -show combi -modes combi -combi-modes "window,drun,run"</command>
-      </action>
-    </keybind>
+		     Applications menu as the normal way to start things.
+		     Super+Shift+space, same as i3/sway; Super+d is desktop D. -->
     <keybind key="W-S-space">
       <action name="Execute">
         <command>rofi -show combi -modes combi -combi-modes "window,drun,run"</command>
@@ -223,31 +220,33 @@
         <command>rofi -show run</command>
       </action>
     </keybind>
-    <!-- File manager: whatever xdg-open maps to for the home folder. -->
-    <keybind key="W-e">
+    <!-- File manager: whatever xdg-open maps to for the home folder.
+		     (was Super+e; E is a desktop key now) -->
+    <keybind key="W-S-o">
       <action name="Execute">
         <command>sh -c 'exec xdg-open "$HOME"'</command>
       </action>
     </keybind>
     <!-- The desktop menu, at the pointer (same as right-clicking the
-		     background). -->
-    <keybind key="W-a">
+		     background).  Was Super+a; A is a desktop key now. -->
+    <keybind key="W-S-m">
       <action name="ShowMenu">
         <menu>root-menu</menu>
       </action>
     </keybind>
-    <!-- Every window on every desktop, for when Alt-Tab is not enough. -->
-    <keybind key="W-S-a">
+    <!-- Every window on every desktop, for when Alt-Tab is not enough.
+		     Was Super+Shift+a, now send-to-desktop A. -->
+    <keybind key="W-S-v">
       <action name="ShowMenu">
         <menu>client-list-combined-menu</menu>
       </action>
     </keybind>
     <!-- Keybinding cheatsheet (rofi; Enter replays the selected key).
-		     Super+s is the primary chord: it was the one that proved
-		     reliable in testing. Super+F1 is an alias for the habit,
-		     but some X servers swallow function-key grabs, so do not
-		     rely on it alone. -->
-    <keybind key="W-s">
+		     Super+Shift+slash (Super+?) is the primary chord (was
+		     Super+s; S is a desktop key).  Super+F1 is the alias for the
+		     habit, but some X servers swallow function-key grabs, so do
+		     not rely on it alone. -->
+    <keybind key="W-S-slash">
       <action name="Execute">
         <command>openboxKeys</command>
       </action>
@@ -258,10 +257,9 @@
       </action>
     </keybind>
     <!-- ================ Windows ================ -->
-    <keybind key="W-q">
-      <action name="Close"/>
-    </keybind>
-    <keybind key="W-S-q">
+    <!-- Close was Super+q and Super+Shift+q; Q is a desktop key now, so it
+		     is Super+Shift+Delete like the i3/sway kill binding. -->
+    <keybind key="W-S-Delete">
       <action name="Close"/>
     </keybind>
     <keybind key="A-F4">
@@ -286,8 +284,9 @@
         <menu>client-menu</menu>
       </action>
     </keybind>
-    <!-- Reveal the desktop (hide every window). -->
-    <keybind key="W-S-d">
+    <!-- Reveal the desktop (hide every window).  Was Super+Shift+d, which
+		     is now send-to-desktop D. -->
+    <keybind key="W-z">
       <action name="ToggleShowDesktop"/>
     </keybind>
     <!-- Keep a window visible on every desktop (sticky). -->
@@ -539,7 +538,14 @@
         <height>60%</height>
       </action>
     </keybind>
-    <!-- ================ Desktops ================ -->
+    <!-- ================ Desktops ================
+			3x3 grid matching the i3/sway configs and aerospace.toml:
+			  1 2 3
+			  Q W E
+			  A S D
+			Openbox desktop indices are 1..9 in the order of
+			<desktops><names> above; each key is the desktop's *name*,
+			not its index (W-q is desktop 4, named Q). -->
     <keybind key="W-1">
       <action name="GoToDesktop">
         <to>1</to>
@@ -555,39 +561,34 @@
         <to>3</to>
       </action>
     </keybind>
-    <keybind key="W-4">
+    <keybind key="W-q">
       <action name="GoToDesktop">
         <to>4</to>
       </action>
     </keybind>
-    <keybind key="W-5">
+    <keybind key="W-w">
       <action name="GoToDesktop">
         <to>5</to>
       </action>
     </keybind>
-    <keybind key="W-6">
+    <keybind key="W-e">
       <action name="GoToDesktop">
         <to>6</to>
       </action>
     </keybind>
-    <keybind key="W-7">
+    <keybind key="W-a">
       <action name="GoToDesktop">
         <to>7</to>
       </action>
     </keybind>
-    <keybind key="W-8">
+    <keybind key="W-s">
       <action name="GoToDesktop">
         <to>8</to>
       </action>
     </keybind>
-    <keybind key="W-9">
+    <keybind key="W-d">
       <action name="GoToDesktop">
         <to>9</to>
-      </action>
-    </keybind>
-    <keybind key="W-0">
-      <action name="GoToDesktop">
-        <to>10</to>
       </action>
     </keybind>
     <!-- Send the focused window to a desktop without following it. -->
@@ -609,45 +610,39 @@
         <follow>no</follow>
       </action>
     </keybind>
-    <keybind key="W-S-4">
+    <keybind key="W-S-q">
       <action name="SendToDesktop">
         <to>4</to>
         <follow>no</follow>
       </action>
     </keybind>
-    <keybind key="W-S-5">
+    <keybind key="W-S-w">
       <action name="SendToDesktop">
         <to>5</to>
         <follow>no</follow>
       </action>
     </keybind>
-    <keybind key="W-S-6">
+    <keybind key="W-S-e">
       <action name="SendToDesktop">
         <to>6</to>
         <follow>no</follow>
       </action>
     </keybind>
-    <keybind key="W-S-7">
+    <keybind key="W-S-a">
       <action name="SendToDesktop">
         <to>7</to>
         <follow>no</follow>
       </action>
     </keybind>
-    <keybind key="W-S-8">
+    <keybind key="W-S-s">
       <action name="SendToDesktop">
         <to>8</to>
         <follow>no</follow>
       </action>
     </keybind>
-    <keybind key="W-S-9">
+    <keybind key="W-S-d">
       <action name="SendToDesktop">
         <to>9</to>
-        <follow>no</follow>
-      </action>
-    </keybind>
-    <keybind key="W-S-0">
-      <action name="SendToDesktop">
-        <to>10</to>
         <follow>no</follow>
       </action>
     </keybind>
@@ -694,8 +689,10 @@
       <action name="Restart"/>
     </keybind>
     <!-- End the X session, after a yes/no prompt. Openbox's Exit
-		     action makes lightdm's openbox-session return to the greeter. -->
-    <keybind key="W-S-e">
+		     action makes lightdm's openbox-session return to the greeter.
+		     Was Super+Shift+e, now send-to-desktop E; matches the i3/sway
+		     exit chord, Super+Shift+Escape. -->
+    <keybind key="W-S-Escape">
       <action name="Execute">
         <command>sh -c 'if xmessage -center -buttons "Cancel:1,Log out:0" "End the X session?"; then openbox --exit; fi'</command>
       </action>
