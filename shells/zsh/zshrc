@@ -120,7 +120,6 @@ export ___X_CMD_LANG="en"
 [[ -x $(which fzf) ]] && source <(fzf --zsh)
 [[ -x $(which pixi) ]] && eval "$(pixi completion --shell zsh)"
 [[ -x $(which zoxide) ]] && eval "$(zoxide init zsh)"
-[[ -x $(which rotz) ]] && eval "$(rotz completions zsh)"
 [[ -x $(which herdr) ]] && eval "$(herdr completion zsh)"
 [[ -x $(which mise) ]] && eval "$(mise activate zsh)"
 
