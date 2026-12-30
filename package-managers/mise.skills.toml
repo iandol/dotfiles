@@ -2,8 +2,8 @@
 # Agent skills — opt-in per machine via the `skills` config environment
 # =============================================================================
 # Everything that installs agent skills lives here: ArtCraft (DeckCraft +
-# WordCraft), drawio-skill, find-skills, Firecrawl research-index, and the
-# MATLAB Agentic Toolkit (MCP server + 22 skills). The file is NOT loaded by
+# WordCraft), drawio-skill, find-skills, Firecrawl research-index, manim, and
+# the MATLAB Agentic Toolkit (MCP server + 22 skills). The file is NOT loaded by
 # default — only a host that selects the `skills` config environment reads it,
 # so other machines fetch and link none of these.
 #
@@ -47,6 +47,21 @@ dir = "~/.agents/skills"
 auto_sync = true
 prune = true
 
+# TinyTeX (a user-local TeX Live in ~/.TinyTeX, installed without sudo)
+# supplies `latex` + `dvisvgm` for Manim MathTex/Tex. Listed uniformly for
+# Mac/Linux; a missing directory is a no-op. The manim skill also records the
+# path in ~/.config/manim-skill/config.json (path_prepend) via check_env.py.
+#
+# PKG_CONFIG_PATH points at a locally staged copy of the Ubuntu
+# libcairo2-dev/libpango1.0-dev headers (~/.local/share/manim-skill/sysroot,
+# extracted with `apt-get download` + `dpkg-deb -x`, so no sudo). pycairo and
+# manimpango ship no manylinux wheels and compile against Cairo/Pango; without
+# this a fresh `uv pip install manim[typst]` fails once the uv wheel cache is
+# cold. Missing dirs are ignored on hosts that never built Manim.
+[env]
+_.path = ["~/.TinyTeX/bin/x86_64-linux"]
+PKG_CONFIG_PATH = "{{ env.HOME }}/.local/share/manim-skill/sysroot/usr/lib/x86_64-linux-gnu/pkgconfig:{{ env.HOME }}/.local/share/manim-skill/sysroot/usr/share/pkgconfig"
+
 [tools]
 "npm:firecrawl-cli" = "latest" # CLI for the firecrawl-research-index skill; `firecrawl login --api-key` stores auth
 "github:matlab/matlab-mcp-server" = { version = "0.18.0", matching = "matlab-mcp-server-", rename_exe = "matlab-mcp-server" }
@@ -83,6 +98,19 @@ path = "skills/drawio-skill"
 [skills.find-skills]
 source = "github:vercel-labs/skills"
 path = "skills/find-skills"
+
+# ------------------------------------------------------------
+# Manim animated explainers (Community Edition 0.22)
+# ------------------------------------------------------------
+# gabrevaya/manim-skill: plans/writes/lints/reviews/renders Manim CE scenes
+# (science + math explainers), optional offline Kokoro narration. No release
+# tags -> roll main. The rendering environment (uv venv ~/manim-env with
+# "manim[typst]==0.22.*", Kokoro ONNX model) is per machine; the skill's
+# scripts/check_env.py --save-config records it in
+# ~/.config/manim-skill/config.json.
+[skills.manim]
+source = "github:gabrevaya/manim-skill"
+path = "manim"
 
 # ------------------------------------------------------------
 # Firecrawl official research-index skill
